@@ -33,16 +33,6 @@ ERROR_CODES = {400: "bad_request", 401: "signed_out", 403: "forbidden", 404: "no
 router = APIRouter(prefix="/wishlists/api")
 
 
-def _profile_json(row) -> dict:
-    return {
-        "id": row["id"],
-        "name": row["display_name"],
-        "kind": row["kind"],
-        "note": row["note"],
-        "avatar_url": row["avatar_url"],
-    }
-
-
 def _login_url(settings: Settings) -> str:
     return f"{settings.site_login_url}?next={quote('/wishlists/', safe='')}"
 
@@ -77,8 +67,8 @@ def me(request: Request, user: User | None = Depends(optional_user)) -> dict:
         "email": user.email,
         "name": user.name,
         "admin": user.admin,
-        "profile": _profile_json(profile),
-        "kids": [_profile_json(k) for k in kids],
+        "profile": profiles_api.profile_json(profile),
+        "kids": [profiles_api.profile_json(k) for k in kids],
         "families": [{"id": f["id"], "name": f["name"]} for f in fams],
         "login_url": _login_url(settings),
     }

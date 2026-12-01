@@ -36,7 +36,7 @@ routes: `GET /profiles/{id}?view=owner|giver` (owner only when `can_edit`, else 
 `DELETE /items/{id}` (editor; `status='deleted'`; never checks claims), `PUT /profiles/{id}/items/order` (`ids` must be
 exactly the active items). Two serializers per §6: `owner_item(row)` and `giver_item(row, claim_state)`.
 **Validate:** `scripts/validate.sh` → PASS lines
-**Status:** ✅ 2026-12-01 (this commit)
+**Status:** ✅ 2026-12-01 (1f9165d)
 
 ### Task 3: /me kids and admin overview
 **Runs:** unattended
@@ -44,7 +44,7 @@ exactly the active items). Two serializers per §6: `owner_item(row)` and `giver
 **What:** `/me` lists the kids the user manages (`id`, `name`). `GET /admin/overview`: every profile with name, kind,
 family names and active item count for the current season, sorted by name. No claim data.
 **Validate:** `scripts/validate.sh` → PASS lines
-**Status:** ❌
+**Status:** ✅ 2026-12-01 (this commit)
 
 ### Task 4: Tests
 **Runs:** unattended
