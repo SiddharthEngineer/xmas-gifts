@@ -47,8 +47,14 @@ def test_kid_create_rename_delete(app, client, headers):
         assert r.json()["error"] == "invalid"
     assert client.post(f"{API}/profiles", json={"name": " "}, headers=ann).status_code == 422
 
-    client.post(f"{API}/profiles/{kid}/items", json={"title": "Bike"}, headers=ann)
+    item = client.post(f"{API}/profiles/{kid}/items", json={"title": "Bike"}, headers=ann).json()["id"]
+    with app.state.engine.begin() as conn:
+        conn.execute(claims.insert().values(item_id=item, recipient_profile_id=kid, giver_id=1, season=2026))
     assert client.delete(f"{API}/profiles/{kid}", headers=ann).json() == {"deleted": kid}
+    # Soft delete: the claim stays so its giver can be told the item went away; the item isn't marked edited.
+    with app.state.engine.connect() as conn:
+        assert conn.execute(sa.select(sa.func.count()).select_from(claims)).scalar() == 1
+        assert conn.execute(sa.select(items.c.edited_at).where(items.c.id == item)).scalar() is None
     assert client.get(f"{API}/profiles/{kid}", headers=ann).status_code == 404
     assert client.get(f"{API}/me", headers=ann).json()["kids"] == []
     with app.state.engine.connect() as conn:

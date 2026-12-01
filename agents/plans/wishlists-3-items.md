@@ -1,5 +1,5 @@
 # Plan: Wishlists 3/10: profiles, kids and co-managers, items, owner vs giver view
-**Status:** 🚧 In progress
+**Status:** ✅ Done 2026-12-01 (PR pending review)
 **Risk:** low (API on top of the reviewed visibility module; strong spoiler tests)
 **Depends on:** wishlists-2-families
 **Queue:** yes after wishlists-2-families
@@ -66,3 +66,10 @@ None yet (no UI).
 ## Decisions
 1. Soft delete everywhere, so a giver who claimed an item can be told it went away.
 2. The giver view sorts unclaimed first; the owner view sorts by position only.
+3. Someone opening their own person profile always gets the owner view, even without `view=owner`, so the default
+   giver view can never show an owner their own claims.
+4. Deleting a kid soft-deletes its items and removes its manager rows (nobody can view or edit it any more); the
+   profile row and its claims stay. Removing a manager is refused (409 `last_manager`) when no other signed-in manager
+   remains, and drops the unpurchased claims of givers who lose sight of the kid (§6).
+5. Non-editors get 404 on every write, and on item routes for items that aren't listed (deleted, pending, or from a
+   past season). A reorder whose `ids` don't match the active items gets 409 `stale_order`.

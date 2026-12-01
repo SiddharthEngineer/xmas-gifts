@@ -96,6 +96,10 @@ def test_create_edit_delete(app, client, headers, world):
     with app.state.engine.connect() as conn:
         assert conn.execute(sa.select(items.c.season).where(items.c.id == b["id"])).scalar() == SEASON
 
+    # A save that changes nothing doesn't count as an edit (givers would see "item edited").
+    assert client.patch(f"{API}/items/{b['id']}", json={}, headers=ann).json()["edited_at"] is None
+    assert client.patch(f"{API}/items/{b['id']}", json={"title": "Thing", "most_wanted": False},
+                        headers=ann).json()["edited_at"] is None
     r = client.patch(f"{API}/items/{b['id']}", json={"title": "Book", "price_cents": None}, headers=ann)
     assert r.status_code == 200
     assert r.json()["title"] == "Book" and r.json()["edited_at"] is not None and r.json()["position"] == 2
@@ -116,7 +120,7 @@ def test_create_edit_delete(app, client, headers, world):
 @pytest.mark.parametrize("body", [
     {"title": ""}, {"title": "x" * 121}, {"description": "x" * 2001}, {"url": "ftp://example.com"},
     {"url": "https://example.com/" + "x" * 2000}, {"url": "example.com"}, {"price_cents": -1}, {"quantity": 0},
-    {"quantity": 100}, {"currency": "EURO"}, {"image_url": "data:image/png;base64,AAAA"},
+    {"quantity": 100}, {"price_cents": 100_000_001}, {"currency": "EURO"}, {"image_url": "data:image/png;base64,AAAA"},
 ])
 def test_validation_errors(client, headers, world, body):
     r = client.post(f"{API}/profiles/{world['ann']}/items", json={"title": "T", **body},
@@ -161,8 +165,10 @@ def test_stranger_and_viewer_get_404_on_item_routes(client, headers, world):
             assert client.put(f"{API}/profiles/{pid}/items/order", json={"ids": [iid]},
                               headers=h).status_code == 404
     assert client.get(f"{API}/profiles/{world['ann']}", headers=headers("zed@example.com")).status_code == 404
-    assert client.patch(f"{API}/items/9999", json={"title": "X"}, headers=headers("ann@example.com")).status_code \
-        == 404
+    # An existing item and a missing one look the same to a stranger.
+    zed = headers("zed@example.com")
+    assert client.patch(f"{API}/items/{item['id']}", json={"title": "X"}, headers=zed).json() \
+        == client.patch(f"{API}/items/9999", json={"title": "X"}, headers=zed).json()
 
 
 def test_only_active_items_of_the_current_season_are_listed(app, client, headers, world):
@@ -171,9 +177,15 @@ def test_only_active_items_of_the_current_season_are_listed(app, client, headers
         for status, season in (("pending_review", SEASON), ("deleted", SEASON), ("active", SEASON - 1)):
             conn.execute(items.insert().values(profile_id=world["ann"], season=season, title=status, position=5,
                                                status=status))
+        hidden = conn.execute(sa.select(items.c.id).where(items.c.id != live["id"])).scalars().all()
     for email, view in (("ann@example.com", "owner"), ("bob@example.com", "giver")):
         listed = client.get(f"{API}/profiles/{world['ann']}?view={view}", headers=headers(email)).json()["items"]
         assert [i["id"] for i in listed] == [live["id"]]
+    # Unlisted items can't be edited or deleted either (pending ones go through the season review).
+    for item_id in hidden:
+        assert client.patch(f"{API}/items/{item_id}", json={"title": "X"},
+                            headers=headers("ann@example.com")).status_code == 404
+        assert client.delete(f"{API}/items/{item_id}", headers=headers("ann@example.com")).status_code == 404
 
 
 def test_owner_view_has_no_claim_information(app, client, headers, world):

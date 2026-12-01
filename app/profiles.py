@@ -135,13 +135,13 @@ def create_kid(body: ProfileIn, request: Request, user: User = Depends(current_u
 @router.delete("/profiles/{profile_id}")
 def delete_kid(profile_id: int, request: Request, user: User = Depends(current_user)) -> dict:
     """Soft delete (decision 1): the items become `deleted` so givers' shopping lists can say they went away, and the
-    manager rows go, so nobody can view or edit the kid any more. The row and its claims stay."""
+    manager rows go, so nobody can view or edit the kid any more. The row and its claims stay (§7 lets a giver drop
+    a claim whose item was removed)."""
     with request.app.state.engine.begin() as conn:
         _kid_for_manager(conn, user, profile_id)
         conn.execute(items.update().where(items.c.profile_id == profile_id, items.c.status != "deleted")
-                     .values(status="deleted", edited_at=now_iso()))
+                     .values(status="deleted"))
         conn.execute(profile_managers.delete().where(profile_managers.c.profile_id == profile_id))
-        drop_unviewable_kid_claims(conn, profile_id)
     return {"deleted": profile_id}
 
 
@@ -174,6 +174,9 @@ def remove_manager(profile_id: int, email: str, request: Request, user: User = D
     email = normalize_email(email)
     with request.app.state.engine.begin() as conn:
         _kid_for_manager(conn, user, profile_id)
+        # Lock the kid so two managers removing each other can't both pass the check below (no-op on sqlite, which
+        # serializes writers anyway).
+        conn.execute(sa.select(profiles.c.id).where(profiles.c.id == profile_id).with_for_update())
         rows = dict(conn.execute(sa.select(profile_managers.c.email, profile_managers.c.user_id)
                                  .where(profile_managers.c.profile_id == profile_id)).all())
         if email not in rows:

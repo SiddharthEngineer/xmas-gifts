@@ -16,10 +16,11 @@ from sqlalchemy.engine import Connection
 from .auth import User, current_user
 from .db import claims, items, now_iso
 from .seasons import current_season
-from .visibility import require_edit
+from .visibility import can_edit, require_edit
 
 router = APIRouter(prefix="/wishlists/api")
 
+MAX_PRICE_CENTS = 100_000_000  # $1M; well inside the 32-bit column
 ITEM_NOT_FOUND = {"error": "not_found", "message": "No such item."}
 Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
 Description = Annotated[str, StringConstraints(strip_whitespace=True, max_length=2000)]
@@ -82,7 +83,7 @@ class ItemIn(BaseModel):
     title: Title
     description: Description = ""
     url: str | None = None
-    price_cents: Annotated[int, Field(ge=0)] | None = None
+    price_cents: Annotated[int, Field(ge=0, le=MAX_PRICE_CENTS)] | None = None
     currency: Currency = "USD"
     image_url: str | None = None
     quantity: Annotated[int, Field(ge=1, le=99)] = 1
@@ -108,13 +109,13 @@ class OrderIn(BaseModel):
     ids: list[int]
 
 
-def _editable_item(conn: Connection, user: User, item_id: int):
-    """The item, if it isn't deleted and the user can edit its profile; 404 otherwise."""
-    row = conn.execute(
-        sa.select(items).where(items.c.id == item_id, items.c.status != "deleted")).mappings().first()
-    if row is None:
+def _editable_item(conn: Connection, user: User, item_id: int, season: int):
+    """The item, if it is listed (active, this season) and the user can edit its profile; the same 404 otherwise, so a
+    stranger can't tell which ids exist. Pending items go through the season review instead (§8)."""
+    row = conn.execute(sa.select(items).where(
+        items.c.id == item_id, items.c.status == "active", items.c.season == season)).mappings().first()
+    if row is None or not can_edit(conn, user.id, row["profile_id"]):
         raise HTTPException(404, detail=ITEM_NOT_FOUND)
-    require_edit(conn, user.id, row["profile_id"])
     return row
 
 
@@ -141,17 +142,22 @@ def update_item(item_id: int, body: ItemPatch, request: Request, user: User = De
     for required in ("title", "description", "currency", "quantity", "most_wanted"):
         if required in changes and changes[required] is None:
             raise HTTPException(422, detail={"error": "invalid", "message": f"{required}: may not be empty"})
+    season = current_season(settings=request.app.state.settings)
     with request.app.state.engine.begin() as conn:
-        _editable_item(conn, user, item_id)
-        # Never looks at claims (§6); the giver's shopping list compares edited_at with claimed_at.
-        conn.execute(items.update().where(items.c.id == item_id).values(**changes, edited_at=now_iso()))
+        row = _editable_item(conn, user, item_id, season)
+        changes = {k: v for k, v in changes.items() if row[k] != v}
+        if changes:
+            # Never looks at claims (§6); the giver's shopping list compares edited_at with claimed_at, so only a
+            # real change moves it.
+            conn.execute(items.update().where(items.c.id == item_id).values(**changes, edited_at=now_iso()))
         return owner_item(_item(conn, item_id))
 
 
 @router.delete("/items/{item_id}")
 def delete_item(item_id: int, request: Request, user: User = Depends(current_user)) -> dict:
+    season = current_season(settings=request.app.state.settings)
     with request.app.state.engine.begin() as conn:
-        _editable_item(conn, user, item_id)
+        _editable_item(conn, user, item_id, season)
         # Soft delete, and never looks at claims (§6): the claim stays and shows item_removed to its giver.
         conn.execute(items.update().where(items.c.id == item_id).values(status="deleted"))
     return {"deleted": item_id}
