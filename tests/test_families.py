@@ -136,9 +136,51 @@ def test_leave_cleanup_keeps_purchased_claims(app, client, headers):
 
     r = client.delete(f"{API}/families/{smiths}/membership", headers=hb)
     assert r.status_code == 200
-    assert r.json()["claims_removed"] == 1
+    assert r.json() == {"left": True}
     with app.state.engine.connect() as conn:
         left = set(conn.execute(sa.select(claims.c.id)).scalars())
     assert left == {kept_purchased, kept_visible}
     assert dropped not in left
     assert member_emails(app, joneses) == ["bob@example.com", "cat@example.com"]
+
+
+def _claim_on(app, giver_email, recipient_email, purchased=False) -> int:
+    with app.state.engine.begin() as conn:
+        giver = conn.execute(sa.select(users.c.id).where(users.c.email == giver_email)).scalar()
+        recipient = conn.execute(sa.select(profiles.c.id).join(users, users.c.id == profiles.c.user_id)
+                                 .where(users.c.email == recipient_email)).scalar()
+        item = conn.execute(items.insert().values(profile_id=recipient, season=2026, title="X", position=0)
+                            ).inserted_primary_key[0]
+        return conn.execute(claims.insert().values(
+            item_id=item, recipient_profile_id=recipient, giver_id=giver, season=2026,
+            purchased_at=now_iso() if purchased else None)).inserted_primary_key[0]
+
+
+def _claim_ids(app) -> set[int]:
+    with app.state.engine.connect() as conn:
+        return set(conn.execute(sa.select(claims.c.id)).scalars())
+
+
+def test_leave_also_drops_others_stranded_claims_on_your_list(app, client, headers):
+    """When Ann leaves, Bob's unpurchased claim on Ann's list goes (he can't reach it any more) and the response
+    says nothing about it."""
+    fam = make_family(app)
+    for email in ("ann@example.com", "bob@example.com"):
+        client.post(f"{API}/join/{TOKEN}", headers=headers(email))
+    dropped = _claim_on(app, "bob@example.com", "ann@example.com")
+    kept = _claim_on(app, "bob@example.com", "ann@example.com", purchased=True)
+    r = client.delete(f"{API}/families/{fam}/membership", headers=headers("ann@example.com"))
+    assert r.json() == {"left": True}
+    assert _claim_ids(app) == {kept}
+    assert dropped not in _claim_ids(app)
+
+
+def test_archiving_a_family_cleans_up_claims(app, client, headers):
+    fam = make_family(app)
+    for email in ("ann@example.com", "bob@example.com"):
+        client.post(f"{API}/join/{TOKEN}", headers=headers(email))
+    _claim_on(app, "bob@example.com", "ann@example.com")
+    kept = _claim_on(app, "ann@example.com", "bob@example.com", purchased=True)
+    r = client.delete(f"/wishlists/api/admin/families/{fam}", headers=headers("boss@example.com", admin=True))
+    assert r.status_code == 200
+    assert _claim_ids(app) == {kept}

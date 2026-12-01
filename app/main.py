@@ -143,6 +143,7 @@ def create_app(settings: Settings | None = None, web_dist: Path | None = None) -
     app = FastAPI(title="Xmas Wishlists", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     app.state.settings = settings
     app.state.engine = engine
+    app.state.join_limiter = families_api.RateLimiter(families_api.JOIN_LIMIT, families_api.JOIN_WINDOW_S)
 
     @app.middleware("http")
     async def same_origin_writes(request: Request, call_next):

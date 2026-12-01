@@ -1,5 +1,5 @@
 # Plan: Wishlists 2/10: families, invite links, join/leave, admin API, visibility
-**Status:** 🔄 In progress
+**Status:** ✅ Done 2026-12-01 (PR pending review)
 **Risk:** review (the visibility rule decides who sees whose list)
 **Depends on:** wishlists-1-api-core
 **Queue:** yes after wishlists-1-api-core
