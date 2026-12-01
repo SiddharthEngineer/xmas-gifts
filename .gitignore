@@ -1,4 +1,8 @@
-env/
+__pycache__/
+*.pyc
+.venv/
 .env
-xmas_list.csv
-.streamlit/
+*.db
+web/node_modules/
+web/dist/
+.DS_Store

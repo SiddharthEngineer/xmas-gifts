@@ -1,0 +1,42 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(scripts/validate.sh:*)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git show:*)",
+      "Bash(git branch:*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(git switch:*)",
+      "Bash(git fetch:*)",
+      "Bash(git pull:*)",
+      "Bash(git push -u origin HEAD)",
+      "Bash(git push origin HEAD)",
+      "Bash(gh pr create:*)",
+      "Bash(gh pr view:*)",
+      "Bash(gh pr list:*)",
+      "Bash(gh pr checks:*)",
+      "Bash(gh issue view:*)",
+      "Bash(agent-runner queue:*)",
+      "Bash(agent-runner gate:*)",
+      "Bash(agent-runner inbox:*)"
+    ],
+    "deny": [
+      "Bash(git push --force:*)",
+      "Bash(git push -f:*)",
+      "Bash(git push origin main:*)",
+      "Bash(git reset --hard:*)",
+      "Bash(docker volume:*)",
+      "Bash(docker system prune:*)",
+      "Bash(docker compose down:*)",
+      "Bash(sudo:*)",
+      "Read(**/.env)",
+      "Bash(make prod-release:*)",
+      "Bash(make deploy-prod:*)",
+      "Bash(make wishlists-deploy:*)",
+      "Bash(agent-runner versions promote:*)"
+    ]
+  }
+}

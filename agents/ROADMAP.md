@@ -1,0 +1,36 @@
+# xmas-gifts Roadmap
+
+The single tracker. Each row links to a plan in `agents/plans/`; the agent-runner builds them in order (intake queues each
+plan from `main` through its `**Queue:**` line). Spec: [design.md](design.md).
+
+Status: ⏳ queued · 🔄 in progress · 🟡 code done, user steps pending · ⏸ blocked · ✅ done
+
+## Active
+
+| ID | Initiative | Plan | Risk | Status | Depends on |
+|---|---|---|---|---|---|
+| W1 | FastAPI core: schema, header auth, /health, /me, Docker image | [wishlists-1-api-core](plans/wishlists-1-api-core.md) | review | ⏳ | - |
+| W2 | Families, invite links, join/leave, admin API, visibility | [wishlists-2-families](plans/wishlists-2-families.md) | review | ⏳ | W1 |
+| W3 | Profiles, kids and co-managers, items, owner vs giver view | [wishlists-3-items](plans/wishlists-3-items.md) | low | ⏳ | W2 |
+| W4 | Claims, shopping list, status, Ignore, dashboard API | [wishlists-4-claims](plans/wishlists-4-claims.md) | review | ⏳ | W3 |
+| W5 | Season rollover review, SSRF-safe link preview | [wishlists-5-season-preview](plans/wishlists-5-season-preview.md) | review | ⏳ | W4 |
+| W6 | React shell in the image: routing, API client, sign-in, no-family, join | [wishlists-6-web-shell](plans/wishlists-6-web-shell.md) | review | ⏳ | W5 |
+| W7 | Dashboard: status colors, My wishlists bar, shopping list | [wishlists-7-web-dashboard](plans/wishlists-7-web-dashboard.md) | low | ⏳ | W6 |
+| W8 | giftful-style wishlist page and editor | [wishlists-8-web-wishlist](plans/wishlists-8-web-wishlist.md) | low | ⏳ | W7 |
+| W9 | Kid profiles, list switcher, kid settings, new-season pop-up | [wishlists-9-web-kids-season](plans/wishlists-9-web-kids-season.md) | low | ⏳ | W8 |
+| W10 | Admin pages and the preprod demo seed | [wishlists-10-web-admin](plans/wishlists-10-web-admin.md) | low | ⏳ | W9 |
+
+Then engineerfamily's `wishlists-1-service` and `wishlists-2-route` deploy it to preprod (tracked in engineerfamily's ROADMAP).
+
+## Manual steps (the user)
+
+| ID | Step | Done |
+|---|---|---|
+| X1 | Runner setup: `repos/xmas-gifts.env`, intake, tag `v0.1.0` promoted, `/srv/xmas-gifts-{preprod,prod}`, preprod DB password (done by Claude with the user's OK, 2026-12-01) | ☑ |
+| X2 | GitHub: Settings → General → "Allow auto-merge" on this repo (the runner's token can't change repo settings) | ☐ |
+| X3 | Review on preprod; then prod: `WISHLISTS_DB_PASSWORD` in prod's `.env`, `make wishlists-db-init`, `make prod-release` | ☐ |
+
+## Decisions
+- 2026-12-01 (user): claims anonymous to everyone; owners and a kid's managers (in edit mode) see no claim state; tracking
+  per claimed item on the shopping list; the dashboard shows a color status per person; owners may always delete; invite
+  links join instantly; no group gifts; unbought items come back only through the new-season keep/remove pop-up.
