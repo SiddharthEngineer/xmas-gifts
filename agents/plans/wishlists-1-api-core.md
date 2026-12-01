@@ -42,7 +42,7 @@ enforcing the same-origin rule for writes (§3). Error handler giving `{"error",
 `/wishlists/...` GET; otherwise `/wishlists/` returns a tiny HTML page "Xmas Wishlists is coming soon". `app = create_app()`
 at module level for uvicorn.
 **Validate:** `scripts/validate.sh` → PASS lines
-**Status:** ❌
+**Status:** ✅ 2026-12-01 (this commit)
 
 ### Task 3: Tests
 **Runs:** unattended
