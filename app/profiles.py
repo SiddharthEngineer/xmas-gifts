@@ -65,9 +65,11 @@ def _kid_for_manager(conn: Connection, user: User, profile_id: int):
 
 
 def _managers(conn: Connection, profile_id: int) -> list[dict]:
+    # The name each manager gave their own profile, as everywhere else in the app.
+    person = profiles.alias("person")
     rows = conn.execute(
-        sa.select(profile_managers.c.email, profile_managers.c.user_id, users.c.display_name)
-        .outerjoin(users, users.c.id == profile_managers.c.user_id)
+        sa.select(profile_managers.c.email, profile_managers.c.user_id, person.c.display_name)
+        .outerjoin(person, person.c.user_id == profile_managers.c.user_id)
         .where(profile_managers.c.profile_id == profile_id)
         .order_by(profile_managers.c.email)
     ).all()

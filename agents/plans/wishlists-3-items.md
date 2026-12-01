@@ -44,7 +44,7 @@ exactly the active items). Two serializers per §6: `owner_item(row)` and `giver
 **What:** `/me` lists the kids the user manages (`id`, `name`). `GET /admin/overview`: every profile with name, kind,
 family names and active item count for the current season, sorted by name. No claim data.
 **Validate:** `scripts/validate.sh` → PASS lines
-**Status:** ✅ 2026-12-01 (this commit)
+**Status:** ✅ 2026-12-01 (c21cf16)
 
 ### Task 4: Tests
 **Runs:** unattended
@@ -55,7 +55,7 @@ inserted on the owner's items, the owner view JSON has no key containing "claim"
 position only; the giver view shows `claimed` and `claimed_by_me` and no claimer identity; a kid's manager gets the
 owner view with `view=owner` and the giver view by default.
 **Validate:** `scripts/validate.sh` → `PASS pytest`
-**Status:** ❌
+**Status:** ✅ 2026-12-01 (this commit)
 
 ## Validation
 - `scripts/validate.sh` passes.
