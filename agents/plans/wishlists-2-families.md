@@ -1,5 +1,5 @@
 # Plan: Wishlists 2/10: families, invite links, join/leave, admin API, visibility
-**Status:** ❌ Not started
+**Status:** 🔄 In progress
 **Risk:** review (the visibility rule decides who sees whose list)
 **Depends on:** wishlists-1-api-core
 **Queue:** yes after wishlists-1-api-core
@@ -28,7 +28,7 @@ can join instantly with a valid link and leave; and one module answers "who can 
 includes kids; each profile once). Tests build rows directly: two families with one person in both, a kid whose two
 managers are in different families, an archived family, a stranger.
 **Validate:** `scripts/validate.sh` → `PASS pytest`
-**Status:** ❌
+**Status:** ✅ 2026-12-01 (this commit)
 
 ### Task 2: Join and leave
 **Runs:** unattended
