@@ -8,10 +8,18 @@ see what has been claimed. The Streamlit version (2023) is tag `v0.1.0`.
 ## Map
 - `agents/design.md`: the approved spec. Every plan cites its sections; read those before coding.
 - `agents/plans/wishlists-*.md`: the build, one plan per runner run; `agents/ROADMAP.md`: status.
-- `app/` (FastAPI, from plan 1), `web/` (React + Vite, from plan 6), `tests/` (pytest), `scripts/validate.sh`.
+- `app/`: FastAPI. `main.py` (`create_app`, `/health`, `/me`, same-origin write check, JSON errors, SPA serving),
+  `config.py` (env, §2), `db.py` (every table of §4, `migrate()`: append to `MIGRATIONS`, never edit one), `auth.py`
+  (nginx header auth: `optional_user`, `current_user`, `require_admin`). `tests/`: pytest (`conftest.py` fixtures `app`,
+  `client`, `headers(email, name, admin)`). `web/`: React + Vite (from plan 6). `Dockerfile`: python:3.12-slim, uid 10001.
 - `agents/runner.toml`: how the shared agent-runner sees this repo (validate, risk gate, `[release]` tags every merge
   `vX.Y.Z`, `[intake]` queues plans pushed to `main` with `**Queue:** yes`).
 - `data/`: 2023 snapshots of the old Google Sheet; history only.
+
+## Run
+`WISHLISTS_DEV_EMAIL=you@example.com uv run --no-project --python 3.12 --with-requirements requirements.txt uvicorn
+app.main:app --reload`, then `http://127.0.0.1:8000/wishlists/api/me` (sqlite `./wishlists.db`; dev email stands in for
+the sign-in headers). Image: `docker build -t wishlists . && docker run -p 8000:8000 wishlists`.
 
 ## Validate
 `scripts/validate.sh`: one PASS line per step (`bash -n`, py_compile, pytest via `uv`, web build and tests via npm).

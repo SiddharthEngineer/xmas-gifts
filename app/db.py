@@ -4,11 +4,13 @@ Timestamps are ISO-8601 UTC text so sqlite and Postgres behave the same. Schema 
 never edit one that has been released.
 """
 
+import time
 from collections.abc import Callable
 from datetime import datetime, timezone
 
 import sqlalchemy as sa
 from sqlalchemy.engine import Connection, Engine
+from sqlalchemy.exc import IntegrityError, OperationalError
 
 metadata = sa.MetaData()
 
@@ -177,6 +179,19 @@ def make_engine(url: str) -> Engine:
 
 def migrate(engine: Engine) -> int:
     """Apply pending migrations in one transaction; return the schema version afterwards."""
+    for attempt in range(3):
+        try:
+            return _migrate_once(engine)
+        except (IntegrityError, OperationalError):
+            # sqlite has no advisory lock: two workers starting together can collide; the loser retries and finds the
+            # winner's version. Postgres serializes on the lock, so an error there is real.
+            if engine.dialect.name != "sqlite" or attempt == 2:
+                raise
+            time.sleep(0.5)
+    raise AssertionError("unreachable")
+
+
+def _migrate_once(engine: Engine) -> int:
     with engine.begin() as conn:
         if conn.dialect.name == "postgresql":
             conn.execute(sa.text("SELECT pg_advisory_xact_lock(:k)"), {"k": _MIGRATE_LOCK_KEY})

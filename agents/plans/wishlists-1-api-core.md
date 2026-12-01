@@ -65,7 +65,7 @@ that builds `web/dist`), non-root uid 10001, `EXPOSE 8000`,
 --workers 2`. The default DB URL inside the image is sqlite under `/tmp` so the CI health check works with no env.
 `.dockerignore`: `.git`, `tests`, `web/node_modules`, `*.db`, `agents`. `AGENTS.md`: update the Map and Run sections.
 **Validate:** `docker build -t wishlists-check . && docker run -d --name wishlists-check -p 18080:8000 wishlists-check && sleep 5 && curl -sf localhost:18080/wishlists/api/health; docker rm -f wishlists-check` → `{"ok":true}`
-**Status:** ❌
+**Status:** ✅ 2026-12-01 (this commit)
 
 ## Validation
 - `scripts/validate.sh` passes; CI `test` and `docker` jobs are green.

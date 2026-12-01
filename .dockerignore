@@ -1,0 +1,5 @@
+.git
+tests
+web/node_modules
+*.db
+agents
