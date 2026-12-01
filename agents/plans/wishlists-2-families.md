@@ -39,7 +39,7 @@ inserts a membership (source `link`), idempotent, limited to 10 attempts per use
 longer view (§6). Tokens compared with `secrets.compare_digest` (look up by token, then compare). Tests: join, re-join,
 disabled/rotated/archived link 404, leave, leave cleanup keeps a purchased claim and drops an unpurchased one.
 **Validate:** `scripts/validate.sh` → `PASS pytest`
-**Status:** ❌
+**Status:** ✅ 2026-12-01 (this commit)
 
 ### Task 3: Admin API
 **Runs:** unattended

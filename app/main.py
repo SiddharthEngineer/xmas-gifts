@@ -13,6 +13,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .auth import User, optional_user
 from .config import Settings, get_settings
+from . import families as families_api
 from .db import families, make_engine, memberships, migrate, profile_managers, profiles
 
 WEB_DIST = Path(__file__).resolve().parent.parent / "web" / "dist"
@@ -165,6 +166,7 @@ def create_app(settings: Settings | None = None, web_dist: Path | None = None) -
         return _error(422, "invalid", message)
 
     app.include_router(router)
+    app.include_router(families_api.router)
     _mount_web(app, web_dist or WEB_DIST)
     return app
 
