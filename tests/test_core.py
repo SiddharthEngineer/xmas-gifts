@@ -54,7 +54,9 @@ def test_admin_header(client, headers):
 def test_waiting_rows_are_linked_on_first_sign_in(app, client, headers):
     now = now_iso()
     with app.state.engine.begin() as conn:
-        creator = conn.execute(users.insert().values(email="mom@example.com", display_name="Mom")).inserted_primary_key[0]
+        creator = conn.execute(
+            users.insert().values(email="mom@example.com", display_name="Mom")
+        ).inserted_primary_key[0]
         fam = conn.execute(
             families.insert().values(name="Smiths", slug="smiths", invite_token="t" * 22)
         ).inserted_primary_key[0]
@@ -109,7 +111,9 @@ def test_forwarded_proto_is_the_origin_scheme(client):
 def test_errors_are_json(client):
     r = client.get("/wishlists/api/no-such-thing")
     assert r.status_code == 404
-    assert r.json() == {"error": "not_found", "message": "Not Found"}
+    assert r.json()["error"] == "not_found"
+    r = client.delete("/wishlists/api/no-such-thing", headers={"Origin": "http://testserver"})
+    assert r.status_code == 404
 
 
 def test_dev_mode_only_when_set(make_app, headers):
@@ -121,6 +125,8 @@ def test_dev_mode_only_when_set(make_app, headers):
         assert body["signed_in"] is True
         assert body["email"] == "dev@example.com"
         assert body["admin"] is True
+        # An empty email header means signed out, even in dev mode.
+        assert c.get("/wishlists/api/me", headers={"X-Auth-Request-Email": ""}).json()["signed_in"] is False
         # A real header still wins over dev mode.
         assert c.get("/wishlists/api/me", headers=headers("ann@example.com")).json()["email"] == "ann@example.com"
 
@@ -155,6 +161,8 @@ def test_coming_soon_page(client):
     r = client.get("/wishlists/")
     assert r.status_code == 200
     assert "Xmas Wishlists is coming soon" in r.text
+    r = client.get("/wishlists", follow_redirects=False)
+    assert r.status_code == 307 and r.headers["location"] == "/wishlists/"
 
 
 def test_spa_served_when_built(tmp_path):
@@ -171,7 +179,13 @@ def test_spa_served_when_built(tmp_path):
         assert c.get("/wishlists/").text == "<div id=root></div>"
         assert c.get("/wishlists/family/smiths").text == "<div id=root></div>"
         assert c.get("/wishlists/api/nope").status_code == 404
+        assert c.post("/wishlists/api/nope", headers={"Origin": "http://testserver"}).status_code == 404
         assert c.get("/wishlists/api/health").json() == {"ok": True}
+
+
+def test_long_header_name_is_trimmed(client, headers):
+    body = client.get("/wishlists/api/me", headers=headers("long@example.com", name="x" * 500)).json()
+    assert len(body["profile"]["name"]) == 200
 
 
 def test_migrate_twice_is_a_no_op(app, client):

@@ -1,7 +1,9 @@
 """Tables, engine and migrations (design.md §2 and §4). SQLAlchemy Core only.
 
 Timestamps are ISO-8601 UTC text so sqlite and Postgres behave the same. Schema changes are appended to MIGRATIONS;
-never edit one that has been released.
+never edit one that has been released. Migration 1 is `metadata.create_all`, so a fresh database already has every
+column `metadata` describes: later migrations that alter a table must check first (e.g. `sa.inspect(conn)`) and
+skip what already exists.
 """
 
 import time
@@ -168,10 +170,17 @@ def make_engine(url: str) -> Engine:
         engine = sa.create_engine(url, connect_args={"check_same_thread": False})
 
         @sa.event.listens_for(engine, "connect")
-        def _sqlite_pragmas(dbapi_conn, _record):  # keep sqlite as strict as Postgres about foreign keys
+        def _sqlite_connect(dbapi_conn, _record):
+            # Let SQLAlchemy emit BEGIN itself (below) so DDL is transactional too, and keep sqlite as strict as
+            # Postgres about foreign keys.
+            dbapi_conn.isolation_level = None
             cur = dbapi_conn.cursor()
             cur.execute("PRAGMA foreign_keys=ON")
             cur.close()
+
+        @sa.event.listens_for(engine, "begin")
+        def _sqlite_begin(conn):
+            conn.exec_driver_sql("BEGIN")
 
         return engine
     return sa.create_engine(url, pool_pre_ping=True)

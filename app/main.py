@@ -97,25 +97,35 @@ def _same_origin(request: Request) -> bool:
 
 
 def _mount_web(app: FastAPI, web_dist: Path) -> None:
+    """Serve the SPA from the router's fallback, so it only sees requests no route matched (routers included later
+    still win) and unknown API paths get a JSON 404 whatever the method."""
     index = web_dist / "index.html"
-    if not index.is_file():
-        @app.get("/wishlists/", include_in_schema=False)
-        def coming_soon() -> HTMLResponse:
-            return HTMLResponse(COMING_SOON)
-        return
-
-    if (web_dist / "assets").is_dir():
-        app.mount("/wishlists/assets", StaticFiles(directory=web_dist / "assets"), name="assets")
+    built = index.is_file()
     root = web_dist.resolve()
+    if built and (web_dist / "assets").is_dir():
+        app.mount("/wishlists/assets", StaticFiles(directory=web_dist / "assets"), name="assets")
 
-    @app.get("/wishlists/{path:path}", include_in_schema=False)
-    def spa(path: str):
-        if path == "api" or path.startswith("api/"):
-            return _error(404, "not_found", "No such API endpoint.")
+    def page(path: str):
+        if not built:
+            return HTMLResponse(COMING_SOON) if path == "" else None
         candidate = (root / path).resolve()
         if path and candidate.is_file() and candidate.is_relative_to(root):
             return FileResponse(candidate)
         return FileResponse(index)
+
+    async def fallback(scope, receive, send):
+        if scope["type"] != "http":
+            return
+        path = scope["path"]
+        response = RedirectResponse("/wishlists/") if path == "/wishlists" else None
+        is_api = path == "/wishlists/api" or path.startswith("/wishlists/api/")
+        if response is None and scope["method"] in ("GET", "HEAD") and path.startswith("/wishlists/") and not is_api:
+            response = page(path.removeprefix("/wishlists/"))
+        if response is None:
+            response = _error(404, "not_found", "No such API endpoint." if is_api else "Not found.")
+        await response(scope, receive, send)
+
+    app.router.default = fallback
 
 
 def create_app(settings: Settings | None = None, web_dist: Path | None = None) -> FastAPI:
@@ -140,8 +150,9 @@ def create_app(settings: Settings | None = None, web_dist: Path | None = None) -
 
     @app.exception_handler(StarletteHTTPException)
     async def http_error(_request: Request, exc: StarletteHTTPException):
-        if isinstance(exc.detail, dict) and "error" in exc.detail:
-            body = {"error": exc.detail["error"], "message": exc.detail.get("message", "")}
+        if isinstance(exc.detail, dict):
+            body = {"error": exc.detail.get("error", ERROR_CODES.get(exc.status_code, "error")),
+                    "message": str(exc.detail.get("message", ""))}
         else:
             body = {"error": ERROR_CODES.get(exc.status_code, "error"), "message": str(exc.detail)}
         return JSONResponse(body, status_code=exc.status_code, headers=getattr(exc, "headers", None))
@@ -152,10 +163,6 @@ def create_app(settings: Settings | None = None, web_dist: Path | None = None) -
         where = ".".join(str(p) for p in first.get("loc", ()) if p != "body")
         message = f"{where}: {first.get('msg', 'invalid input')}" if where else first.get("msg", "Invalid input.")
         return _error(422, "invalid", message)
-
-    @app.get("/wishlists", include_in_schema=False)
-    def wishlists_root() -> RedirectResponse:
-        return RedirectResponse("/wishlists/")
 
     app.include_router(router)
     _mount_web(app, web_dist or WEB_DIST)

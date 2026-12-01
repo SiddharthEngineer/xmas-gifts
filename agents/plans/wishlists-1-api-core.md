@@ -1,5 +1,5 @@
 # Plan: Wishlists 1/10: FastAPI core (schema, header auth, health, /me, Docker image)
-**Status:** 🔄 In progress
+**Status:** ✅ Done 2026-12-01 (PR pending review)
 **Risk:** review (new Dockerfile and the auth layer every later plan trusts)
 **Queue:** yes
 

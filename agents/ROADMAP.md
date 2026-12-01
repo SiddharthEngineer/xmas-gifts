@@ -9,7 +9,7 @@ Status: ⏳ queued · 🔄 in progress · 🟡 code done, user steps pending · 
 
 | ID | Initiative | Plan | Risk | Status | Depends on |
 |---|---|---|---|---|---|
-| W1 | FastAPI core: schema, header auth, /health, /me, Docker image | [wishlists-1-api-core](plans/wishlists-1-api-core.md) | review | ⏳ | - |
+| W1 | FastAPI core: schema, header auth, /health, /me, Docker image | [wishlists-1-api-core](plans/wishlists-1-api-core.md) | review | 🔄 | - |
 | W2 | Families, invite links, join/leave, admin API, visibility | [wishlists-2-families](plans/wishlists-2-families.md) | review | ⏳ | W1 |
 | W3 | Profiles, kids and co-managers, items, owner vs giver view | [wishlists-3-items](plans/wishlists-3-items.md) | low | ⏳ | W2 |
 | W4 | Claims, shopping list, status, Ignore, dashboard API | [wishlists-4-claims](plans/wishlists-4-claims.md) | review | ⏳ | W3 |

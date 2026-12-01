@@ -48,13 +48,16 @@ def normalize_email(email: str) -> str:
 
 def _identity(request: Request, settings: Settings) -> _Identity | None:
     h = request.headers
-    email = normalize_email(h.get(EMAIL_HEADER, ""))
-    if email:
-        name = unquote(h.get(NAME_HEADER, "")).strip()
+    if EMAIL_HEADER in h:
+        # Present but empty is how nginx says "signed out"; dev mode never overrides it.
+        email = normalize_email(h[EMAIL_HEADER])
+        if not email:
+            return None
+        name = unquote(h.get(NAME_HEADER, "")).strip()[:200]
         return _Identity(
             email=email,
-            name=name or email.split("@")[0],
-            sub=h.get(SUB_HEADER) or None,
+            name=name or email.split("@")[0][:200],
+            sub=(h.get(SUB_HEADER) or "")[:255] or None,
             admin=h.get(ADMIN_HEADER, "0") == "1",
         )
     if settings.dev_email:
@@ -98,11 +101,10 @@ def _sync_user(conn: Connection, ident: _Identity) -> tuple[int, int]:
         ).inserted_primary_key[0]
 
     for table in (memberships, profile_managers):
-        conn.execute(
-            table.update()
-            .where(table.c.email == ident.email, table.c.user_id.is_(None))
-            .values(user_id=user_id)
-        )
+        waiting = (table.c.email == ident.email, table.c.user_id.is_(None))
+        # Check first so the common case (nothing waiting) stays read-only.
+        if conn.execute(sa.select(sa.literal(1)).select_from(table).where(*waiting).limit(1)).first():
+            conn.execute(table.update().where(*waiting).values(user_id=user_id))
     return user_id, profile_id
 
 
