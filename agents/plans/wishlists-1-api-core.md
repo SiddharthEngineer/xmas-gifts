@@ -54,7 +54,7 @@ percent-encoded name is decoded; admin `"1"` vs `"0"`; a membership row with onl
 sign-in; a POST without a same-origin `Origin` gets 403; dev mode acts as `WISHLISTS_DEV_EMAIL` only when set; migrate
 twice is a no-op.
 **Validate:** `scripts/validate.sh` → `PASS pytest`
-**Status:** ❌
+**Status:** ✅ 2026-12-01 (this commit)
 
 ### Task 4: Docker image and docs
 **Runs:** unattended
