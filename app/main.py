@@ -15,6 +15,7 @@ from .auth import User, optional_user
 from .config import Settings, get_settings
 from . import admin as admin_api
 from . import families as families_api
+from . import items as items_api
 from . import profiles as profiles_api
 from .db import families, make_engine, memberships, migrate, profile_managers, profiles
 
@@ -172,6 +173,7 @@ def create_app(settings: Settings | None = None, web_dist: Path | None = None) -
     app.include_router(families_api.router)
     app.include_router(admin_api.router)
     app.include_router(profiles_api.router)
+    app.include_router(items_api.router)
     _mount_web(app, web_dist or WEB_DIST)
     return app
 

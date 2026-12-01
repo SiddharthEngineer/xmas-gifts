@@ -26,7 +26,7 @@ routes: `GET /profiles/{id}?view=owner|giver` (owner only when `can_edit`, else 
 (kid, creator becomes manager), `DELETE /profiles/{id}` (kid only, manager only; soft-delete its items),
 `GET/POST /profiles/{id}/managers`, `DELETE /profiles/{id}/managers/{email}` (not the last manager: 409).
 **Validate:** `scripts/validate.sh` → PASS lines
-**Status:** ✅ 2026-12-01 (this commit)
+**Status:** ✅ 2026-12-01 (2d18382)
 
 ### Task 2: Items
 **Runs:** unattended
@@ -36,7 +36,7 @@ routes: `GET /profiles/{id}?view=owner|giver` (owner only when `can_edit`, else 
 `DELETE /items/{id}` (editor; `status='deleted'`; never checks claims), `PUT /profiles/{id}/items/order` (`ids` must be
 exactly the active items). Two serializers per §6: `owner_item(row)` and `giver_item(row, claim_state)`.
 **Validate:** `scripts/validate.sh` → PASS lines
-**Status:** ❌
+**Status:** ✅ 2026-12-01 (this commit)
 
 ### Task 3: /me kids and admin overview
 **Runs:** unattended
