@@ -13,6 +13,8 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from .auth import User, optional_user
 from .config import Settings, get_settings
+from . import admin as admin_api
+from . import families as families_api
 from .db import families, make_engine, memberships, migrate, profile_managers, profiles
 
 WEB_DIST = Path(__file__).resolve().parent.parent / "web" / "dist"
@@ -141,6 +143,7 @@ def create_app(settings: Settings | None = None, web_dist: Path | None = None) -
     app = FastAPI(title="Xmas Wishlists", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     app.state.settings = settings
     app.state.engine = engine
+    app.state.join_limiter = families_api.RateLimiter(families_api.JOIN_LIMIT, families_api.JOIN_WINDOW_S)
 
     @app.middleware("http")
     async def same_origin_writes(request: Request, call_next):
@@ -165,6 +168,8 @@ def create_app(settings: Settings | None = None, web_dist: Path | None = None) -
         return _error(422, "invalid", message)
 
     app.include_router(router)
+    app.include_router(families_api.router)
+    app.include_router(admin_api.router)
     _mount_web(app, web_dist or WEB_DIST)
     return app
 

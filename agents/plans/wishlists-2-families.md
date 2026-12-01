@@ -1,5 +1,5 @@
 # Plan: Wishlists 2/10: families, invite links, join/leave, admin API, visibility
-**Status:** ❌ Not started
+**Status:** ✅ Done 2026-12-01 (PR pending review)
 **Risk:** review (the visibility rule decides who sees whose list)
 **Depends on:** wishlists-1-api-core
 **Queue:** yes after wishlists-1-api-core
@@ -28,7 +28,7 @@ can join instantly with a valid link and leave; and one module answers "who can 
 includes kids; each profile once). Tests build rows directly: two families with one person in both, a kid whose two
 managers are in different families, an archived family, a stranger.
 **Validate:** `scripts/validate.sh` → `PASS pytest`
-**Status:** ❌
+**Status:** ✅ 2026-12-01 (this commit)
 
 ### Task 2: Join and leave
 **Runs:** unattended
@@ -39,7 +39,7 @@ inserts a membership (source `link`), idempotent, limited to 10 attempts per use
 longer view (§6). Tokens compared with `secrets.compare_digest` (look up by token, then compare). Tests: join, re-join,
 disabled/rotated/archived link 404, leave, leave cleanup keeps a purchased claim and drops an unpurchased one.
 **Validate:** `scripts/validate.sh` → `PASS pytest`
-**Status:** ❌
+**Status:** ✅ 2026-12-01 (this commit)
 
 ### Task 3: Admin API
 **Runs:** unattended
@@ -50,7 +50,7 @@ detail (members: email, name, source, joined_at, signed_in; kids reachable throu
 lowercase, validate shape, skip duplicates, report `added`/`skipped`/`invalid`), remove member (same claim cleanup as
 leave: share one helper with Task 2), invite `{enabled?, rotate?}`. Tests: non-admin 403 on every route, the flows above.
 **Validate:** `scripts/validate.sh` → `PASS pytest`
-**Status:** ❌
+**Status:** ✅ 2026-12-01 (this commit)
 
 ## Validation
 - `scripts/validate.sh` passes.
