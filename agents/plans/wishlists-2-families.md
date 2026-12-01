@@ -50,7 +50,7 @@ detail (members: email, name, source, joined_at, signed_in; kids reachable throu
 lowercase, validate shape, skip duplicates, report `added`/`skipped`/`invalid`), remove member (same claim cleanup as
 leave: share one helper with Task 2), invite `{enabled?, rotate?}`. Tests: non-admin 403 on every route, the flows above.
 **Validate:** `scripts/validate.sh` → `PASS pytest`
-**Status:** ❌
+**Status:** ✅ 2026-12-01 (this commit)
 
 ## Validation
 - `scripts/validate.sh` passes.
