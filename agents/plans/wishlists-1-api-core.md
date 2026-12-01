@@ -1,5 +1,5 @@
 # Plan: Wishlists 1/10: FastAPI core (schema, header auth, health, /me, Docker image)
-**Status:** ❌ Not started
+**Status:** 🔄 In progress
 **Risk:** review (new Dockerfile and the auth layer every later plan trusts)
 **Queue:** yes
 
@@ -28,7 +28,7 @@ each on top of it. The Streamlit app is already gone (tag `v0.1.0` keeps it).
 ordered `MIGRATIONS` list (migration 1 = `metadata.create_all`), a Postgres advisory lock around it, and
 `now_iso()`. Index `claims(item_id)` and `memberships(user_id)`.
 **Validate:** `uv run -q --no-project --python 3.12 --with-requirements requirements.txt python -c "from app.db import metadata; print(sorted(metadata.tables))"` → the eight tables of §4 plus `schema_version`
-**Status:** ❌
+**Status:** ✅ 2026-12-01 (this commit)
 
 ### Task 2: Header auth, app factory, /health and /me
 **Runs:** unattended
