@@ -31,6 +31,7 @@ ROUTES = [
     ("post", "/families/1/members", {"emails": ["a@example.com"]}),
     ("delete", "/families/1/members/a@example.com", None),
     ("post", "/families/1/invite", {"rotate": True}),
+    ("get", "/overview", None),
 ]
 
 

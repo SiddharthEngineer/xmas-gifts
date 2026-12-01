@@ -10,8 +10,10 @@ from pydantic import BaseModel, StringConstraints
 from sqlalchemy.engine import Connection
 
 from .auth import normalize_email, require_admin
-from .db import families, memberships, now_iso, profile_managers, profiles, users
+from .db import families, items, memberships, now_iso, profile_managers, profiles, users
 from .families import drop_unviewable_claims
+from .seasons import current_season
+from .visibility import profile_family_ids
 
 router = APIRouter(prefix="/wishlists/api/admin", dependencies=[Depends(require_admin)])
 
@@ -213,3 +215,31 @@ def update_invite(family_id: int, body: InviteIn, request: Request) -> dict:
             conn.execute(families.update().where(families.c.id == family_id).values(**changes))
         fam = _family(conn, family_id)
     return {"invite_url": _invite_url(fam["invite_token"]), "invite_enabled": bool(fam["invite_enabled"])}
+
+
+@router.get("/overview")
+def overview(request: Request) -> dict:
+    """Every live profile with its families and active item count this season. Deleted kids (no managers left) are
+    skipped. No claim data (§6)."""
+    season = current_season(settings=request.app.state.settings)
+    counts = (
+        sa.select(items.c.profile_id, sa.func.count().label("n"))
+        .where(items.c.season == season, items.c.status == "active")
+        .group_by(items.c.profile_id)
+        .subquery()
+    )
+    managed = sa.select(profile_managers.c.profile_id)
+    with request.app.state.engine.connect() as conn:
+        rows = conn.execute(
+            sa.select(profiles.c.id, profiles.c.display_name, profiles.c.kind,
+                      sa.func.coalesce(counts.c.n, 0).label("item_count"))
+            .outerjoin(counts, counts.c.profile_id == profiles.c.id)
+            .where(sa.or_(profiles.c.kind == "person", profiles.c.id.in_(managed)))
+            .order_by(profiles.c.display_name, profiles.c.id)
+        ).all()
+        names = dict(conn.execute(sa.select(families.c.id, families.c.name)).all())
+        return {"season": season, "profiles": [
+            {"id": pid, "name": name, "kind": kind,
+             "families": sorted(names[f] for f in profile_family_ids(conn, pid)), "item_count": n}
+            for pid, name, kind, n in rows
+        ]}

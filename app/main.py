@@ -15,6 +15,8 @@ from .auth import User, optional_user
 from .config import Settings, get_settings
 from . import admin as admin_api
 from . import families as families_api
+from . import items as items_api
+from . import profiles as profiles_api
 from .db import families, make_engine, memberships, migrate, profile_managers, profiles
 
 WEB_DIST = Path(__file__).resolve().parent.parent / "web" / "dist"
@@ -29,16 +31,6 @@ ERROR_CODES = {400: "bad_request", 401: "signed_out", 403: "forbidden", 404: "no
                409: "conflict", 422: "invalid"}
 
 router = APIRouter(prefix="/wishlists/api")
-
-
-def _profile_json(row) -> dict:
-    return {
-        "id": row["id"],
-        "name": row["display_name"],
-        "kind": row["kind"],
-        "note": row["note"],
-        "avatar_url": row["avatar_url"],
-    }
 
 
 def _login_url(settings: Settings) -> str:
@@ -75,8 +67,8 @@ def me(request: Request, user: User | None = Depends(optional_user)) -> dict:
         "email": user.email,
         "name": user.name,
         "admin": user.admin,
-        "profile": _profile_json(profile),
-        "kids": [_profile_json(k) for k in kids],
+        "profile": profiles_api.profile_json(profile),
+        "kids": [profiles_api.profile_json(k) for k in kids],
         "families": [{"id": f["id"], "name": f["name"]} for f in fams],
         "login_url": _login_url(settings),
     }
@@ -170,6 +162,8 @@ def create_app(settings: Settings | None = None, web_dist: Path | None = None) -
     app.include_router(router)
     app.include_router(families_api.router)
     app.include_router(admin_api.router)
+    app.include_router(profiles_api.router)
+    app.include_router(items_api.router)
     _mount_web(app, web_dist or WEB_DIST)
     return app
 

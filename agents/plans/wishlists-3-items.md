@@ -1,5 +1,5 @@
 # Plan: Wishlists 3/10: profiles, kids and co-managers, items, owner vs giver view
-**Status:** ❌ Not started
+**Status:** ✅ Done 2026-12-01 (PR pending review)
 **Risk:** low (API on top of the reviewed visibility module; strong spoiler tests)
 **Depends on:** wishlists-2-families
 **Queue:** yes after wishlists-2-families
@@ -26,7 +26,7 @@ routes: `GET /profiles/{id}?view=owner|giver` (owner only when `can_edit`, else 
 (kid, creator becomes manager), `DELETE /profiles/{id}` (kid only, manager only; soft-delete its items),
 `GET/POST /profiles/{id}/managers`, `DELETE /profiles/{id}/managers/{email}` (not the last manager: 409).
 **Validate:** `scripts/validate.sh` → PASS lines
-**Status:** ❌
+**Status:** ✅ 2026-12-01 (2d18382)
 
 ### Task 2: Items
 **Runs:** unattended
@@ -36,7 +36,7 @@ routes: `GET /profiles/{id}?view=owner|giver` (owner only when `can_edit`, else 
 `DELETE /items/{id}` (editor; `status='deleted'`; never checks claims), `PUT /profiles/{id}/items/order` (`ids` must be
 exactly the active items). Two serializers per §6: `owner_item(row)` and `giver_item(row, claim_state)`.
 **Validate:** `scripts/validate.sh` → PASS lines
-**Status:** ❌
+**Status:** ✅ 2026-12-01 (1f9165d)
 
 ### Task 3: /me kids and admin overview
 **Runs:** unattended
@@ -44,7 +44,7 @@ exactly the active items). Two serializers per §6: `owner_item(row)` and `giver
 **What:** `/me` lists the kids the user manages (`id`, `name`). `GET /admin/overview`: every profile with name, kind,
 family names and active item count for the current season, sorted by name. No claim data.
 **Validate:** `scripts/validate.sh` → PASS lines
-**Status:** ❌
+**Status:** ✅ 2026-12-01 (c21cf16)
 
 ### Task 4: Tests
 **Runs:** unattended
@@ -55,7 +55,7 @@ inserted on the owner's items, the owner view JSON has no key containing "claim"
 position only; the giver view shows `claimed` and `claimed_by_me` and no claimer identity; a kid's manager gets the
 owner view with `view=owner` and the giver view by default.
 **Validate:** `scripts/validate.sh` → `PASS pytest`
-**Status:** ❌
+**Status:** ✅ 2026-12-01 (this commit)
 
 ## Validation
 - `scripts/validate.sh` passes.
@@ -66,3 +66,10 @@ None yet (no UI).
 ## Decisions
 1. Soft delete everywhere, so a giver who claimed an item can be told it went away.
 2. The giver view sorts unclaimed first; the owner view sorts by position only.
+3. Someone opening their own person profile always gets the owner view, even without `view=owner`, so the default
+   giver view can never show an owner their own claims.
+4. Deleting a kid soft-deletes its items and removes its manager rows (nobody can view or edit it any more); the
+   profile row and its claims stay. Removing a manager is refused (409 `last_manager`) when no other signed-in manager
+   remains, and drops the unpurchased claims of givers who lose sight of the kid (§6).
+5. Non-editors get 404 on every write, and on item routes for items that aren't listed (deleted, pending, or from a
+   past season). A reorder whose `ids` don't match the active items gets 409 `stale_order`.
