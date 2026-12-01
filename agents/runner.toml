@@ -1,0 +1,30 @@
+# xmas-gifts (Xmas Wishlists) as a repo the shared agent-runner builds. Registered as `xmas-gifts` in
+# ~/.config/agent-runner/repos/xmas-gifts.env. Read by the runner from origin/main only.
+# No [preprod] here: engineerfamily deploys this app (the `wishlists` service) and checks it on preprod.
+[repo]
+name = "xmas-gifts"
+github = "SiddharthEngineer/xmas-gifts"
+base = "main"
+merge = "merge"
+
+[validate]
+fast = "scripts/validate.sh"
+full = "scripts/validate.sh"
+
+[gate]
+high_risk = [
+    "Dockerfile",
+    ".dockerignore",
+    ".github/*",
+    "scripts/validate.sh",
+    "agents/runner.toml",
+    "agents/settings/*",
+    ".claude/settings.json",
+]
+doc_or_test = ["*.md", "agents/*", "tests/*", ".claude/commands/*"]
+
+[release]
+tags = true
+
+[intake]
+enabled = true
