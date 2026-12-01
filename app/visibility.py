@@ -8,6 +8,7 @@ nobody.
 from collections import defaultdict
 
 import sqlalchemy as sa
+from fastapi import HTTPException
 from sqlalchemy.engine import Connection
 
 from .db import families, memberships, profile_managers, profiles
@@ -96,3 +97,18 @@ def visible_profiles(conn: Connection, user_id: int) -> list[tuple[int, set[int]
     for profile_id, family_id in [*people, *kids]:
         shared[profile_id].add(family_id)
     return sorted(shared.items())
+
+
+NOT_FOUND = {"error": "not_found", "message": "No such profile."}
+
+
+def require_view(conn: Connection, user_id: int, profile_id: int) -> None:
+    """404 unless `can_view`; routers call this first so a stranger learns nothing."""
+    if not can_view(conn, user_id, profile_id):
+        raise HTTPException(404, detail=NOT_FOUND)
+
+
+def require_edit(conn: Connection, user_id: int, profile_id: int) -> None:
+    """404 unless `can_edit` (also for viewers who can't edit, so every write looks the same to outsiders)."""
+    if not can_edit(conn, user_id, profile_id):
+        raise HTTPException(404, detail=NOT_FOUND)

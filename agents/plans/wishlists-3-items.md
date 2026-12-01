@@ -1,5 +1,5 @@
 # Plan: Wishlists 3/10: profiles, kids and co-managers, items, owner vs giver view
-**Status:** ❌ Not started
+**Status:** 🚧 In progress
 **Risk:** low (API on top of the reviewed visibility module; strong spoiler tests)
 **Depends on:** wishlists-2-families
 **Queue:** yes after wishlists-2-families
@@ -26,7 +26,7 @@ routes: `GET /profiles/{id}?view=owner|giver` (owner only when `can_edit`, else 
 (kid, creator becomes manager), `DELETE /profiles/{id}` (kid only, manager only; soft-delete its items),
 `GET/POST /profiles/{id}/managers`, `DELETE /profiles/{id}/managers/{email}` (not the last manager: 409).
 **Validate:** `scripts/validate.sh` → PASS lines
-**Status:** ❌
+**Status:** ✅ 2026-12-01 (this commit)
 
 ### Task 2: Items
 **Runs:** unattended
