@@ -1,5 +1,5 @@
 # Plan: Wishlists 1/10: FastAPI core (schema, header auth, health, /me, Docker image)
-**Status:** ❌ Not started
+**Status:** ✅ Done 2026-12-01 (PR pending review)
 **Risk:** review (new Dockerfile and the auth layer every later plan trusts)
 **Queue:** yes
 
@@ -28,7 +28,7 @@ each on top of it. The Streamlit app is already gone (tag `v0.1.0` keeps it).
 ordered `MIGRATIONS` list (migration 1 = `metadata.create_all`), a Postgres advisory lock around it, and
 `now_iso()`. Index `claims(item_id)` and `memberships(user_id)`.
 **Validate:** `uv run -q --no-project --python 3.12 --with-requirements requirements.txt python -c "from app.db import metadata; print(sorted(metadata.tables))"` → the eight tables of §4 plus `schema_version`
-**Status:** ❌
+**Status:** ✅ 2026-12-01 (this commit)
 
 ### Task 2: Header auth, app factory, /health and /me
 **Runs:** unattended
@@ -42,7 +42,7 @@ enforcing the same-origin rule for writes (§3). Error handler giving `{"error",
 `/wishlists/...` GET; otherwise `/wishlists/` returns a tiny HTML page "Xmas Wishlists is coming soon". `app = create_app()`
 at module level for uvicorn.
 **Validate:** `scripts/validate.sh` → PASS lines
-**Status:** ❌
+**Status:** ✅ 2026-12-01 (this commit)
 
 ### Task 3: Tests
 **Runs:** unattended
@@ -54,7 +54,7 @@ percent-encoded name is decoded; admin `"1"` vs `"0"`; a membership row with onl
 sign-in; a POST without a same-origin `Origin` gets 403; dev mode acts as `WISHLISTS_DEV_EMAIL` only when set; migrate
 twice is a no-op.
 **Validate:** `scripts/validate.sh` → `PASS pytest`
-**Status:** ❌
+**Status:** ✅ 2026-12-01 (this commit)
 
 ### Task 4: Docker image and docs
 **Runs:** unattended
@@ -65,7 +65,7 @@ that builds `web/dist`), non-root uid 10001, `EXPOSE 8000`,
 --workers 2`. The default DB URL inside the image is sqlite under `/tmp` so the CI health check works with no env.
 `.dockerignore`: `.git`, `tests`, `web/node_modules`, `*.db`, `agents`. `AGENTS.md`: update the Map and Run sections.
 **Validate:** `docker build -t wishlists-check . && docker run -d --name wishlists-check -p 18080:8000 wishlists-check && sleep 5 && curl -sf localhost:18080/wishlists/api/health; docker rm -f wishlists-check` → `{"ok":true}`
-**Status:** ❌
+**Status:** ✅ 2026-12-01 (this commit)
 
 ## Validation
 - `scripts/validate.sh` passes; CI `test` and `docker` jobs are green.
