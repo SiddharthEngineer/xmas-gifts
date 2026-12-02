@@ -1,5 +1,5 @@
 # Plan: Wishlists 7/10: dashboard (people table with status colors, My wishlists bar, shopping list)
-**Status:** 🚧 In progress
+**Status:** ✅ Done 2026-12-01
 **Risk:** low (frontend on the reviewed API)
 **Depends on:** wishlists-6-web-shell
 **Queue:** yes after wishlists-6-web-shell

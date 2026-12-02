@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { api, ApiError, type Dashboard as DashboardData, type DashboardPerson } from "../api";
+import { api, errorMessage, type Dashboard as DashboardData, type DashboardPerson } from "../api";
 import { useMe } from "../me";
 import { FamiliesMenu } from "../components/FamiliesMenu";
 import { MyListsBar } from "../components/MyListsBar";
@@ -7,10 +7,6 @@ import { FILTERS, PeopleTable, visiblePeople, type StatusFilter } from "../compo
 import { ShoppingList } from "../components/ShoppingList";
 import { ErrorState, Loading } from "../components/States";
 import { Toast, useToast } from "../components/Toast";
-
-function message(e: unknown): string {
-  return e instanceof ApiError ? e.message : "Something went wrong. Please try again.";
-}
 
 /** §11 item 1: the landing page. */
 export default function Dashboard() {
@@ -24,6 +20,7 @@ export default function Dashboard() {
   const [listKey, setListKey] = useState(0);
   // Only the newest /dashboard may update state, so a slow earlier one can't overwrite a later one.
   const latest = useRef(0);
+  const loaded = useRef(false);
 
   const reload = useCallback(async () => {
     const seq = ++latest.current;
@@ -32,11 +29,14 @@ export default function Dashboard() {
       if (seq === latest.current) {
         setData(fresh);
         setError(null);
+        loaded.current = true;
       }
     } catch (e) {
-      if (seq === latest.current) setError(message(e));
+      if (seq !== latest.current) return;
+      if (loaded.current) showToast(`Couldn't refresh the dashboard: ${errorMessage(e)}`);
+      else setError(errorMessage(e));
     }
-  }, []);
+  }, [showToast]);
 
   useEffect(() => {
     void reload();
@@ -53,7 +53,7 @@ export default function Dashboard() {
       await api.put(`/ignores/${person.profile_id}`, { ignored });
     } catch (e) {
       update(!ignored);
-      showToast(`Couldn't update ${person.name}: ${message(e)}`);
+      showToast(`Couldn't update ${person.name}: ${errorMessage(e)}`);
     }
     await reload(); // "done" and "total" leave ignored people out
   }
@@ -67,7 +67,9 @@ export default function Dashboard() {
   if (data === null) return error ? <ErrorState message={error} onRetry={reload} /> : <Loading />;
 
   const familyNames = me.families.map((f) => f.name);
-  const people = visiblePeople(data.people, filter, family);
+  // After leaving the chosen family, show everyone again.
+  const shownFamily = familyNames.includes(family) ? family : "";
+  const people = visiblePeople(data.people, filter, shownFamily);
 
   return (
     <main className="page dashboard">
@@ -104,13 +106,13 @@ export default function Dashboard() {
               <select
                 className="select"
                 aria-label="Family"
-                value={family}
+                value={shownFamily}
                 onChange={(e) => setFamily(e.target.value)}
               >
                 <option value="">All families</option>
-                {familyNames.map((name) => (
-                  <option key={name} value={name}>
-                    {name}
+                {me.families.map((f) => (
+                  <option key={f.id} value={f.name}>
+                    {f.name}
                   </option>
                 ))}
               </select>

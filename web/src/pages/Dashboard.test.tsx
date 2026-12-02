@@ -190,12 +190,32 @@ describe("shopping list", () => {
   });
 
   it("unclaims, dropping the row and the total", async () => {
-    const calls = serve((method) => (method === "DELETE" ? [200, { deleted: 11 }] : undefined));
+    let deleted = false;
+    const after: ShoppingList = {
+      season: 2026, recipients: [{ recipient: { profile_id: 3, name: "Cat" }, claims: [claim(12, { custom: true })] }],
+      total_cents: 1000,
+    };
+    const calls = serve((method, path) => {
+      if (method === "DELETE") {
+        deleted = true;
+        return [200, { deleted: 11 }];
+      }
+      return path === "/shopping-list" && deleted ? [200, after] : undefined;
+    });
     await visit();
     fireEvent.click(screen.getByRole("button", { name: "Unclaim" }));
     await waitFor(() => expect(screen.queryByText("Gift 11")).toBeNull());
     expect(calls).toContain("DELETE /claims/11");
     expect(screen.getByText("$10.00", { selector: ".shopping-total .price" })).toBeTruthy();
+  });
+
+  it("brings an unclaimed row back with a toast when the server refuses", async () => {
+    serve((method) => (method === "DELETE" ? [409, { error: "purchased", message: "Already bought." }] : undefined));
+    await visit();
+    fireEvent.click(screen.getByRole("button", { name: "Unclaim" }));
+    expect(screen.queryByText("Gift 11")).toBeNull();
+    expect(await screen.findByText('Couldn\'t remove "Gift 11": Already bought.')).toBeTruthy();
+    expect(screen.getByText("Gift 11")).toBeTruthy();
   });
 
   it("adds a gift not on their list", async () => {
@@ -229,5 +249,25 @@ describe("families menu", () => {
     await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
     expect(calls).toContain("DELETE /families/8/membership");
     await waitFor(() => expect(counts()).toEqual(before.map((n) => n + 1)));
+  });
+
+  it("shows everyone again after leaving the family being filtered on", async () => {
+    let left = false;
+    const one: Me = { ...ME, families: [{ id: 7, name: "Smiths" }] };
+    serve((method, path) => {
+      if (method === "DELETE") {
+        left = true;
+        return [200, { left: true }];
+      }
+      return path === "/me" && left ? [200, one] : undefined;
+    });
+    await visit();
+    fireEvent.change(screen.getByRole("combobox", { name: "Family" }), { target: { value: "Joneses" } });
+    expect(rowNames()).toEqual(["Dan"]);
+    fireEvent.click(screen.getByText("Families"));
+    fireEvent.click(screen.getAllByRole("button", { name: "Leave" })[1]);
+    fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Leave" }));
+    await waitFor(() => expect(screen.queryByRole("combobox", { name: "Family" })).toBeNull());
+    expect(rowNames()).toEqual(["Cat", "Dan", "Eve", "Fay"]);
   });
 });

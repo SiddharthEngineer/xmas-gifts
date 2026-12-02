@@ -14,6 +14,11 @@ export class ApiError extends Error {
   }
 }
 
+/** The text to show for a failed request. */
+export function errorMessage(e: unknown): string {
+  return e instanceof ApiError ? e.message : "Something went wrong. Please try again.";
+}
+
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
   const init: RequestInit = { method, credentials: "same-origin", headers: { Accept: "application/json" } };
   if (body !== undefined) {

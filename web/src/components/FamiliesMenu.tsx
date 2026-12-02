@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { api, ApiError, type Family } from "../api";
+import { api, errorMessage, type Family } from "../api";
 
 /** §11 item 1: your families, each with Leave behind a confirm. */
 export function FamiliesMenu({ families, onLeft }: { families: Family[]; onLeft: () => Promise<void> }) {
@@ -18,7 +18,7 @@ export function FamiliesMenu({ families, onLeft }: { families: Family[]; onLeft:
       setLeaving(null);
       await onLeft();
     } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Something went wrong. Please try again.");
+      setError(errorMessage(e));
     } finally {
       setBusy(false);
     }

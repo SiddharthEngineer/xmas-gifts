@@ -1,13 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import { api, ApiError, type DashboardPerson, type ShoppingClaim, type ShoppingList as ShoppingListData } from "../api";
+import { api, errorMessage, type DashboardPerson, type ShoppingClaim, type ShoppingList as ShoppingListData } from "../api";
 import { cascade, STAGES, type Stage } from "../status";
 import { ErrorState, Loading } from "./States";
 
 const STAGE_LABEL: Record<Stage, string> = { purchased: "Purchased", shipped: "Shipped", delivered: "Delivered" };
-
-function message(e: unknown): string {
-  return e instanceof ApiError ? e.message : "Something went wrong. Please try again.";
-}
 
 export function formatPrice(cents: number): string {
   return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" }).format(cents / 100);
@@ -23,14 +19,6 @@ export function parsePrice(text: string): number | null | undefined {
 
 type Recipient = ShoppingListData["recipients"][number];
 
-function mapClaims(list: ShoppingListData, fn: (c: ShoppingClaim) => ShoppingClaim | null): ShoppingListData {
-  const recipients = list.recipients
-    .map((r) => ({ ...r, claims: r.claims.map(fn).filter((c): c is ShoppingClaim => c !== null) }))
-    .filter((r) => r.claims.length > 0);
-  const total_cents = recipients.reduce((sum, r) => sum + r.claims.reduce((s, c) => s + (c.price_cents ?? 0), 0), 0);
-  return { ...list, recipients, total_cents };
-}
-
 /** §11 item 1: your claims this season, grouped by person, with the three stages. */
 export function ShoppingList({
   people,
@@ -45,66 +33,77 @@ export function ShoppingList({
 }) {
   const [list, setList] = useState<ShoppingListData | null>(null);
   const [error, setError] = useState<string | null>(null);
-  // Only the newest /shopping-list may update state.
+  // Claims removed optimistically; shown again if the server says no.
+  const [hidden, setHidden] = useState<ReadonlySet<number>>(new Set());
+  // Only the newest /shopping-list may update state, and only once no change is in flight: the last change to finish
+  // reloads, so the list always ends up as the server has it.
   const latest = useRef(0);
+  const pending = useRef(0);
+  const loaded = useRef(false);
 
   const reload = useCallback(async () => {
     const seq = ++latest.current;
     try {
       const fresh = await api.get<ShoppingListData>("/shopping-list");
-      if (seq === latest.current) {
+      if (seq === latest.current && pending.current === 0) {
         setList(fresh);
+        setHidden(new Set());
         setError(null);
+        loaded.current = true;
       }
     } catch (e) {
-      if (seq === latest.current) setError(message(e));
+      if (seq !== latest.current) return;
+      if (loaded.current) onError(`Couldn't refresh the shopping list: ${errorMessage(e)}`);
+      else setError(errorMessage(e));
     }
-  }, []);
+  }, [onError]);
 
   useEffect(() => {
     void reload();
   }, [reload]);
 
-  /** Apply `optimistic` now, run `request`, then take the server's answer (or roll back with a toast). */
-  async function change(
-    optimistic: (c: ShoppingClaim) => ShoppingClaim | null,
-    request: () => Promise<ShoppingClaim | null>,
-    claimId: number,
-    failure: string,
-  ) {
-    latest.current++; // an in-flight /shopping-list predates this change
-    const before = list;
-    setList((l) => l && mapClaims(l, (c) => (c.id === claimId ? optimistic(c) : c)));
+  /** Run `request` after an optimistic update; on error `rollback` and toast. Then reload and tell the dashboard. */
+  async function change(request: () => Promise<unknown>, rollback: () => void, failure: string) {
+    pending.current++;
     try {
-      const fresh = await request();
-      setList((l) => l && mapClaims(l, (c) => (c.id === claimId ? fresh : c)));
+      await request();
     } catch (e) {
-      if (before) setList(before);
-      onError(`${failure}: ${message(e)}`);
-      void reload();
+      rollback();
+      onError(`${failure}: ${errorMessage(e)}`);
+    } finally {
+      pending.current--;
     }
+    if (pending.current === 0) void reload();
     onChange();
   }
 
+  function setStages(id: number, fn: (c: ShoppingClaim) => ShoppingClaim) {
+    setList((l) => l && {
+      ...l,
+      recipients: l.recipients.map((r) => ({ ...r, claims: r.claims.map((c) => (c.id === id ? fn(c) : c)) })),
+    });
+  }
+
   function tick(claim: ShoppingClaim, stage: Stage, value: boolean) {
+    const { purchased, shipped, delivered } = claim;
+    setStages(claim.id, (c) => cascade(c, stage, value));
     void change(
-      (c) => cascade(c, stage, value),
-      () => api.patch<ShoppingClaim>(`/claims/${claim.id}`, { [stage]: value }),
-      claim.id,
+      () => api.patch(`/claims/${claim.id}`, { [stage]: value }),
+      () => setStages(claim.id, (c) => ({ ...c, purchased, shipped, delivered })),
       `Couldn't update "${claim.title}"`,
     );
   }
 
   function remove(claim: ShoppingClaim) {
-    void change(
-      () => null,
-      async () => {
-        await api.del(`/claims/${claim.id}`);
-        return null;
-      },
-      claim.id,
-      `Couldn't remove "${claim.title}"`,
-    );
+    const toggle = (on: boolean) =>
+      setHidden((h) => {
+        const next = new Set(h);
+        if (on) next.add(claim.id);
+        else next.delete(claim.id);
+        return next;
+      });
+    toggle(true);
+    void change(() => api.del(`/claims/${claim.id}`), () => toggle(false), `Couldn't remove "${claim.title}"`);
   }
 
   async function addGift(recipientId: number, title: string, url: string | null, price_cents: number | null) {
@@ -115,23 +114,27 @@ export function ShoppingList({
 
   if (list === null) return error ? <ErrorState message={error} onRetry={reload} /> : <Loading />;
 
-  const listed = new Set(list.recipients.map((r) => r.recipient.profile_id));
+  const recipients: Recipient[] = list.recipients
+    .map((r) => ({ ...r, claims: r.claims.filter((c) => !hidden.has(c.id)) }))
+    .filter((r) => r.claims.length > 0);
+  const total = recipients.reduce((sum, r) => sum + r.claims.reduce((s, c) => s + (c.price_cents ?? 0), 0), 0);
+  const listed = new Set(recipients.map((r) => r.recipient.profile_id));
   const others = people.filter((p) => !listed.has(p.profile_id));
 
   return (
     <section className="card stack shopping" aria-labelledby="shopping-title">
       <h2 id="shopping-title">Shopping list</h2>
-      {list.recipients.length === 0 && (
+      {recipients.length === 0 && (
         <p className="muted">Nothing yet. Claim gifts from people's lists and they'll show up here.</p>
       )}
-      {list.recipients.map((r) => (
+      {recipients.map((r) => (
         <RecipientGroup key={r.recipient.profile_id} group={r} onTick={tick} onRemove={remove} onAdd={addGift} />
       ))}
       {others.length > 0 && (
         <CustomGiftForm label="+ Gift for someone else" people={others} onAdd={addGift} />
       )}
       <p className="shopping-total">
-        Total <span className="price">{formatPrice(list.total_cents)}</span>
+        Total <span className="price">{formatPrice(total)}</span>
       </p>
     </section>
   );
@@ -245,7 +248,7 @@ function CustomGiftForm({
       setPrice("");
       setOpen(false);
     } catch (err) {
-      setError(message(err));
+      setError(errorMessage(err));
     } finally {
       setSaving(false);
     }
