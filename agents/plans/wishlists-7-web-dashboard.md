@@ -1,5 +1,5 @@
 # Plan: Wishlists 7/10: dashboard (people table with status colors, My wishlists bar, shopping list)
-**Status:** ❌ Not started
+**Status:** ✅ Done 2026-12-01
 **Risk:** low (frontend on the reviewed API)
 **Depends on:** wishlists-6-web-shell
 **Queue:** yes after wishlists-6-web-shell
@@ -23,7 +23,7 @@ to reach your own and your kids' lists; and your shopping list with Purchased, S
 **What:** `STATUS_LABEL`, `STATUS_CLASS` for the four statuses; `cascade(state, field, value)` for the three boxes;
 `StatusPill` showing the color and the word. Tests for every cascade case and label.
 **Validate:** `npm run --prefix web test` → passes
-**Status:** ❌
+**Status:** ✅ 2026-12-01 (this commit)
 
 ### Task 2: People table and My wishlists bar
 **Runs:** unattended
@@ -34,7 +34,7 @@ to reach your own and your kids' lists; and your shopping list with Purchased, S
 (claimed + purchased) / Done, family picker when the user has more than one family. On a phone the table becomes stacked
 rows with the same content.
 **Validate:** `npm run --prefix web build` → exit 0
-**Status:** ❌
+**Status:** ✅ 2026-12-01 (this commit)
 
 ### Task 3: Shopping list and Families menu
 **Runs:** unattended
@@ -45,7 +45,7 @@ Unclaim until purchased, tags "Removed from their list" / "Edited since you clai
 so statuses update. `FamiliesMenu`: your families with Leave and a confirm dialog, then refetch `/me` and `/dashboard`.
 Route `/` → `Dashboard`.
 **Validate:** `npm run --prefix web build && npm run --prefix web test` → exit 0
-**Status:** ❌
+**Status:** ✅ 2026-12-01 (this commit). Routes live in `web/src/App.tsx` (not `main.tsx`), so the `/` route changed there.
 
 ## Validation
 - `scripts/validate.sh` passes.
