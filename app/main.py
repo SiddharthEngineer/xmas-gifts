@@ -14,6 +14,8 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from .auth import User, optional_user
 from .config import Settings, get_settings
 from . import admin as admin_api
+from . import claims as claims_api
+from . import dashboard as dashboard_api
 from . import families as families_api
 from . import items as items_api
 from . import profiles as profiles_api
@@ -164,6 +166,8 @@ def create_app(settings: Settings | None = None, web_dist: Path | None = None) -
     app.include_router(admin_api.router)
     app.include_router(profiles_api.router)
     app.include_router(items_api.router)
+    app.include_router(claims_api.router)
+    app.include_router(dashboard_api.router)
     _mount_web(app, web_dist or WEB_DIST)
     return app
 
