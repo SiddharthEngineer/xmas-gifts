@@ -46,7 +46,7 @@ example.com links, no images), one kid "Demo Kid" managed by Ana, and a few clai
 purchased, one delivered). Prints what it created. Never touches families other than "Demo Family". Test: running it
 twice on a temp DB gives the same counts. Document it in `AGENTS.md`.
 **Validate:** `scripts/validate.sh` → `PASS pytest`
-**Status:** ❌
+**Status:** ✅ 2026-12-02 (Task 3 commit; the Dockerfile also copies the script so it runs in the container)
 
 ## Validation
 - `scripts/validate.sh` passes.

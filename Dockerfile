@@ -21,6 +21,8 @@ COPY requirements.txt .
 RUN pip install -r requirements.txt
 
 COPY app/ app/
+# Opt-in demo data for preprod: `python -m scripts.seed_demo --member <email>` (AGENTS.md).
+COPY scripts/seed_demo.py scripts/
 # app/main.py serves web/dist next to the app package.
 COPY --from=web /web/dist web/dist/
 
