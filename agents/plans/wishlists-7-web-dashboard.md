@@ -45,7 +45,7 @@ Unclaim until purchased, tags "Removed from their list" / "Edited since you clai
 so statuses update. `FamiliesMenu`: your families with Leave and a confirm dialog, then refetch `/me` and `/dashboard`.
 Route `/` → `Dashboard`.
 **Validate:** `npm run --prefix web build && npm run --prefix web test` → exit 0
-**Status:** ❌
+**Status:** ✅ 2026-12-01 (this commit). Routes live in `web/src/App.tsx` (not `main.tsx`), so the `/` route changed there.
 
 ## Validation
 - `scripts/validate.sh` passes.

@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { BrowserRouter, Link, Route, Routes, useLocation } from "react-router-dom";
 import { Card, ErrorState, Loading, NoFamily, SignedOut } from "./components/States";
 import { MeProvider, useMe } from "./me";
+import Dashboard from "./pages/Dashboard";
 import Join from "./pages/Join";
 
 function ComingSoon({ title }: { title: string }) {
@@ -45,7 +46,7 @@ export default function App() {
       <MeProvider>
         <Gate>
           <Routes>
-            <Route path="/" element={<ComingSoon title="Dashboard" />} />
+            <Route path="/" element={<Dashboard />} />
             <Route path="/p/:id" element={<ComingSoon title="Wishlist" />} />
             <Route path="/p/:id/edit" element={<ComingSoon title="Edit wishlist" />} />
             <Route path="/me" element={<ComingSoon title="My wishlist" />} />

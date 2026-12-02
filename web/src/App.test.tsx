@@ -15,14 +15,19 @@ const IN_FAMILY: Me = { ...NO_FAMILY, families: [{ id: 7, name: "Smiths" }] };
 
 type Route = (method: string, path: string) => [number, unknown];
 
-/** Answer fetches from `route`, recording each call as "METHOD /path". */
+const DASHBOARD = { season: 2026, people: [], done: 0, total: 0 };
+const SHOPPING = { season: 2026, recipients: [], total_cents: 0 };
+
+/** Answer fetches from `route` (an empty dashboard and shopping list by default), recording each call as
+ * "METHOD /path". */
 function serve(route: Route) {
   const calls: string[] = [];
   vi.stubGlobal("fetch", vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
     const method = init?.method ?? "GET";
     const path = String(url).replace("/wishlists/api", "");
     calls.push(`${method} ${path}`);
-    const [status, body] = route(method, path);
+    const [status, body] =
+      path === "/dashboard" ? [200, DASHBOARD] : path === "/shopping-list" ? [200, SHOPPING] : route(method, path);
     return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
   }));
   return calls;
@@ -55,7 +60,7 @@ describe("gate", () => {
   it("lets a kid's manager in without a family", async () => {
     serve(() => [200, { ...NO_FAMILY, kids: [{ id: 2, name: "Bo", kind: "kid", note: null, avatar_url: null }] }]);
     visit("/");
-    expect(await screen.findByRole("heading", { name: "Dashboard" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Christmas 2026" })).toBeTruthy();
   });
 
   it("lets an admin with no family reach /admin but not the dashboard", async () => {
@@ -74,7 +79,7 @@ describe("gate", () => {
     expect(await screen.findByText("Down for a moment.")).toBeTruthy();
     fail = false;
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-    expect(await screen.findByRole("heading", { name: "Dashboard" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Christmas 2026" })).toBeTruthy();
   });
 });
 
@@ -107,7 +112,7 @@ describe("join page", () => {
     visit("/join/tok1");
     expect(await screen.findByText("2 members so far.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Join" }));
-    expect(await screen.findByRole("heading", { name: "Dashboard" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Christmas 2026" })).toBeTruthy();
     expect(window.location.pathname).toMatch(/^\/wishlists\/?$/);
     expect(calls).toContain("POST /join/tok1");
     expect(calls.filter((c) => c === "GET /me")).toHaveLength(2);
@@ -116,6 +121,6 @@ describe("join page", () => {
   it("sends an existing member straight to the dashboard", async () => {
     serve((_m, path) => (path === "/me" ? [200, IN_FAMILY] : [200, { ...info, member: true }]));
     visit("/join/tok1");
-    expect(await screen.findByRole("heading", { name: "Dashboard" })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "Christmas 2026" })).toBeTruthy();
   });
 });
