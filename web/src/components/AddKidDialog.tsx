@@ -17,7 +17,7 @@ export function AddKidDialog({ onClose }: { onClose: () => void }) {
   const created = useRef<number | null>(null);
 
   function close() {
-    if (created.current !== null) navigate(`/p/${created.current}/edit`);
+    if (created.current !== null) navigate(`/p/${created.current}/edit`, { replace: true });
     else onClose();
   }
 
@@ -44,7 +44,7 @@ export function AddKidDialog({ onClose }: { onClose: () => void }) {
       if (email.trim()) {
         await api.post(`/profiles/${created.current}/managers`, { email: email.trim() });
       }
-      navigate(`/p/${created.current}/edit`);
+      navigate(`/p/${created.current}/edit`, { replace: true });
     } catch (err) {
       setError(
         created.current === null

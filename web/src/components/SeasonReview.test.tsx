@@ -27,6 +27,10 @@ function stubFetch(reviewItems: OwnerItem[]) {
   return sent;
 }
 
+function respond(payload: unknown, status = 200) {
+  return new Response(JSON.stringify(payload), { status, headers: { "Content-Type": "application/json" } });
+}
+
 function row(title: string) {
   return within(screen.getByRole("group", { name: title }));
 }
@@ -75,5 +79,42 @@ describe("SeasonReview", () => {
     fireEvent.click(row("Book").getByRole("button", { name: "Keep" }));
     fireEvent.click(screen.getByRole("button", { name: "Done" }));
     await waitFor(() => expect(sent).toEqual([["/profiles/4/review", { keep: [3], remove: [1, 2] }]]));
+  });
+
+  it("on bad_review reloads the pending items and closes when none are left", async () => {
+    let gets = 0;
+    vi.stubGlobal("fetch", vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      if ((init?.method ?? "GET") === "GET") return respond({ season: 2026, items: gets++ === 0 ? pending : [] });
+      return respond({ error: "bad_review", message: "Choose keep or remove for every item, once each." }, 400);
+    }));
+    const onDone = vi.fn();
+    render(<SeasonReview profileId={4} onDone={onDone} />);
+    await screen.findByText("Keep last year's ideas?");
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    await waitFor(() => expect(onDone).toHaveBeenCalled());
+    expect(screen.queryByText("Keep last year's ideas?")).toBeNull();
+  });
+
+  it("on bad_review shows the fresh list; after another failure Not now closes it", async () => {
+    let gets = 0;
+    vi.stubGlobal("fetch", vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      if ((init?.method ?? "GET") === "GET") return respond({ season: 2026, items: gets++ === 0 ? pending : [pending[2]] });
+      if (gets < 3) return respond({ error: "bad_review", message: "Choose keep or remove." }, 400);
+      return respond({ error: "server", message: "Something broke." }, 500);
+    }));
+    const onDone = vi.fn();
+    render(<SeasonReview profileId={4} onDone={onDone} />);
+    await screen.findByText("Keep last year's ideas?");
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    await screen.findByText(/The list changed/);
+    expect(screen.queryByText("Lego set")).toBeNull();
+    screen.getByText("Book");
+
+    gets = 3;
+    fireEvent.click(screen.getByRole("button", { name: "Done" }));
+    await screen.findByText("Something broke.");
+    fireEvent.click(screen.getByRole("button", { name: "Not now" }));
+    expect(screen.queryByText("Keep last year's ideas?")).toBeNull();
+    expect(onDone).not.toHaveBeenCalled();
   });
 });

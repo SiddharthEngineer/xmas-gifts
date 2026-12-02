@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { api, errorMessage, type OwnerItem } from "../api";
+import { api, ApiError, errorMessage, type OwnerItem } from "../api";
 import { formatPrice } from "../format";
 
 /**
@@ -48,6 +48,20 @@ export function SeasonReview({ profileId, onDone }: { profileId: number; onDone:
       setItems([]);
       onDone();
     } catch (e) {
+      if (e instanceof ApiError && e.code === "bad_review") {
+        // Someone else (a co-parent) reviewed first, or the pending items changed: start again from the server's list.
+        try {
+          const fresh = await api.get<{ items: OwnerItem[] }>(`/profiles/${profileId}/review`);
+          setItems(fresh.items);
+          setRemoved((prev) => new Set(fresh.items.filter((i) => prev.has(i.id)).map((i) => i.id)));
+          setSaving(false);
+          if (fresh.items.length === 0) onDone();
+          else setError("The list changed while you were choosing. Check it again, then press Done.");
+          return;
+        } catch {
+          // Fall through to the error with a way out.
+        }
+      }
       setError(errorMessage(e));
       setSaving(false);
     }
@@ -120,6 +134,12 @@ export function SeasonReview({ profileId, onDone }: { profileId: number; onDone:
           <button type="button" className="button button-primary" disabled={saving} onClick={() => void done()}>
             {saving ? "Saving…" : "Done"}
           </button>
+          {error && (
+            // Never trap the editor behind a failing save; the next visit asks again.
+            <button type="button" className="button" onClick={() => setItems([])}>
+              Not now
+            </button>
+          )}
         </div>
       </div>
     </div>
