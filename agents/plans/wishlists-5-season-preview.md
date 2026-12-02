@@ -37,7 +37,7 @@ checks, ≤ 3 redirects (each re-checked), 5 s timeout, 1 MB cap (stream and sto
 (`og:*`, `product:price:*`, JSON-LD `Product`/`Offer` price, `<title>`), price parsed to cents, and a per-user limit of
 20 per minute (429). Failures return `{site_name}` only.
 **Validate:** `scripts/validate.sh` → PASS lines
-**Status:** ❌
+**Status:** ✅ 2026-12-01 (this commit)
 
 ### Task 3: Tests
 **Runs:** unattended
