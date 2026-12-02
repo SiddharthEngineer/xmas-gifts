@@ -37,7 +37,7 @@ claim fields.
 after unclaimed), responsive grid (1 / 2 / 3–4 columns), optimistic claim/unclaim with rollback and a toast for 409s
 ("Someone just claimed this"). "Edit list" button when `can_edit`. 404 → a friendly "List not found" with a link home.
 **Validate:** `npm run --prefix web build` → exit 0
-**Status:** ❌
+**Status:** ✅ 2026-12-01 (this commit)
 
 ### Task 3: Editor with add/edit sheet and reorder
 **Runs:** unattended
