@@ -21,6 +21,11 @@ see what has been claimed. The Streamlit version (2023) is tag `v0.1.0`.
 app.main:app --reload`, then `http://127.0.0.1:8000/wishlists/api/me` (sqlite `./wishlists.db`; dev email stands in for
 the sign-in headers). Image: `docker build -t wishlists . && docker run -p 8000:8000 wishlists`.
 
+Demo data: `python -m scripts.seed_demo --member you@example.com` (repeat `--member`; in the container:
+`docker compose exec wishlists python -m scripts.seed_demo --member …`) creates or tops up "Demo Family" (three
+`demo.*@example.com` people with items and claims, "Demo Kid") in `WISHLISTS_DATABASE_URL`. Idempotent; it never touches
+other families.
+
 ## Validate
 `scripts/validate.sh`: one PASS line per step (`bash -n`, py_compile, pytest via `uv`, web build and tests via npm).
 Each step runs once its part exists. CI runs it, then builds the Docker image and polls `/wishlists/api/health`.

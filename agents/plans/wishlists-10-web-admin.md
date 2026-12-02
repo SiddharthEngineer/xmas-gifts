@@ -1,5 +1,5 @@
 # Plan: Wishlists 10/10: admin pages and a preprod demo seed
-**Status:** ❌ Not started
+**Status:** ✅ Done 2026-12-02 (PR open)
 **Risk:** low (frontend on the reviewed admin API, plus a seed script)
 **Depends on:** wishlists-9-web-kids-season
 **Queue:** yes after wishlists-9-web-kids-season
@@ -26,7 +26,7 @@ members table (email, name or "not signed in yet", via admin/link, joined date, 
 (textarea, comma or newline separated; shows added / skipped / invalid), invite link with Copy, Turn off/on, Rotate
 (confirm: "the old link stops working"), and kids shown through their parents.
 **Validate:** `npm run --prefix web build` → exit 0
-**Status:** ❌
+**Status:** ✅ 2026-12-02 (Task 1 commit)
 
 ### Task 2: Overview and routes
 **Runs:** unattended
@@ -34,7 +34,7 @@ members table (email, name or "not signed in yet", via admin/link, joined date, 
 **What:** `/admin/overview`: table of profiles (name, kind, families, ideas), sorted with zero-idea people first. Wire
 the three admin routes; an "Admin" link on the dashboard only when `/me` says admin.
 **Validate:** `npm run --prefix web build && npm run --prefix web test` → exit 0
-**Status:** ❌
+**Status:** ✅ 2026-12-02 (Task 2 commit; routes live in `web/src/App.tsx`, not `main.tsx`)
 
 ### Task 3: Demo seed
 **Runs:** unattended
@@ -46,7 +46,7 @@ example.com links, no images), one kid "Demo Kid" managed by Ana, and a few clai
 purchased, one delivered). Prints what it created. Never touches families other than "Demo Family". Test: running it
 twice on a temp DB gives the same counts. Document it in `AGENTS.md`.
 **Validate:** `scripts/validate.sh` → `PASS pytest`
-**Status:** ❌
+**Status:** ✅ 2026-12-02 (Task 3 commit; the Dockerfile also copies the script so it runs in the container)
 
 ## Validation
 - `scripts/validate.sh` passes.

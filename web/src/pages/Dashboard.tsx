@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
 import { api, errorMessage, type Dashboard as DashboardData, type DashboardPerson } from "../api";
 import { useMe } from "../me";
 import { FamiliesMenu } from "../components/FamiliesMenu";
@@ -80,7 +81,14 @@ export default function Dashboard() {
             {data.done} of {data.total} done
           </p>
         </div>
-        <FamiliesMenu families={me.families} onLeft={afterLeave} />
+        <div className="head-actions">
+          {me.admin && (
+            <Link className="button" to="/admin">
+              Admin
+            </Link>
+          )}
+          <FamiliesMenu families={me.families} onLeft={afterLeave} />
+        </div>
       </header>
 
       <MyListsBar me={me} />
