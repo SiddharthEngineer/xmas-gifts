@@ -1,5 +1,5 @@
 # Plan: Wishlists 9/10: kid profiles, list switcher, kid settings, new-season pop-up
-**Status:** ❌ Not started
+**Status:** ✅ Done 2026-12-02 (PR open)
 **Risk:** low (frontend on the reviewed API)
 **Depends on:** wishlists-8-web-wishlist
 **Queue:** yes after wishlists-8-web-wishlist
@@ -24,7 +24,7 @@ in one tap; and at the start of a new season every list asks which of last year'
 email was given, then go to `/p/:id/edit`; opened by `?addKid=1`. `ListSwitcher` at the top of the editor: "Editing: Me ▾"
 with Me and each kid, plus "+ Add a kid".
 **Validate:** `npm run --prefix web build` → exit 0
-**Status:** ❌
+**Status:** ✅ 2026-12-02 (this commit; the dialog opens over whichever list `?addKid=1` lands on)
 
 ### Task 2: Kid settings
 **Runs:** unattended
@@ -32,7 +32,7 @@ with Me and each kid, plus "+ Add a kid".
 **What:** in the kid's editor: rename, photo URL, co-managers list (email, "signed in" or "invited") with Add and Remove,
 Delete kid (confirm, then go to `/`).
 **Validate:** `npm run --prefix web build` → exit 0
-**Status:** ❌
+**Status:** ✅ 2026-12-02 (this commit; also rendered from `Editor.tsx` with its styles in `styles.css`)
 
 ### Task 3: New-season pop-up
 **Runs:** unattended
@@ -41,7 +41,7 @@ Delete kid (confirm, then go to `/`).
 lists them (title, price, small image) each with a Keep / Remove toggle (default Keep), Keep all, Remove all and Done →
 `POST /profiles/{id}/review`, then reload the list. Tests: toggles, Keep all / Remove all, the payload sent.
 **Validate:** `npm run --prefix web test` → passes
-**Status:** ❌
+**Status:** ✅ 2026-12-02 (this commit; the editor spoiler test in `Wishlist.test.tsx` now matches the profile path exactly, so the owner-safe `/review` call passes it, and asserts `/review` is called)
 
 ## Validation
 - `scripts/validate.sh` passes.

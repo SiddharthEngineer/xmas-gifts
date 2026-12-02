@@ -127,7 +127,9 @@ describe("editor", () => {
     expect(titles()).toEqual(["Gift 1", "Gift 2"]);
     expect(screen.queryByText(/claim/i)).toBeNull();
     expect(calls).toContain("GET /profiles/1?view=owner");
-    expect(calls.some((c) => c.startsWith("GET /profiles/1") && !c.includes("view=owner"))).toBe(false);
+    // The profile itself only ever in the owner view; /review (§8) lists owner items too.
+    expect(calls.some((c) => /^GET \/profiles\/1(\?|$)/.test(c) && !c.includes("view=owner"))).toBe(false);
+    expect(calls).toContain("GET /profiles/1/review");
   });
 
   it("adds a gift through the sheet and deletes one after confirming", async () => {
