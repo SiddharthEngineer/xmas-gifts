@@ -1,5 +1,5 @@
 # Plan: Wishlists 6/10: React app shell in the image (routing, API client, sign-in, no-family, join)
-**Status:** ❌ Not started
+**Status:** ✅ Done 2026-12-01
 **Risk:** review (Dockerfile gains a node build stage)
 **Depends on:** wishlists-5-season-preview
 **Queue:** yes after wishlists-5-season-preview
@@ -26,7 +26,7 @@ reach before the main pages exist: signed out, signed in with no family, and the
 (defer) and has `<ef-site-header active="wishlists"></ef-site-header>` above `#root`; title "Xmas Wishlists".
 Generate the lockfile with `npm install --prefix web`.
 **Validate:** `npm ci --prefix web && npm run --prefix web build` → exit 0
-**Status:** ❌
+**Status:** ✅ 2026-12-01 (this commit)
 
 ### Task 2: API client and app frame
 **Runs:** unattended
@@ -39,7 +39,7 @@ no families and no kids (except on `/join/*` and `/admin/*` for admins) → `NoF
 CSS variables, card, button, pill and layout basics, mobile-first. `api.test.ts`: error mapping and JSON handling with
 a mocked `fetch`.
 **Validate:** `npm run --prefix web test` → passes
-**Status:** ❌
+**Status:** ✅ 2026-12-01 (this commit)
 
 ### Task 3: Signed-out, no-family and join screens
 **Runs:** unattended
@@ -48,15 +48,15 @@ a mocked `fetch`.
 text), `ErrorState` (message + Retry). `Join` per §11 item 5, using `GET/POST /join/{token}`; after joining, reload `/me`
 and go to `/`.
 **Validate:** `npm run --prefix web build` → exit 0
-**Status:** ❌
+**Status:** ✅ 2026-12-01 (this commit; `States.tsx` landed with Task 2, whose gate uses it)
 
 ### Task 4: Node stage in the image
 **Runs:** unattended
 **Files:** Dockerfile (modify)
-**What:** add a `node:20-slim` stage that runs `npm ci` and `npm run build` in `web/`, and copy its `web/dist` into the
+**What:** add a `node:22-slim` stage (plan said 20, which is past end of life) that runs `npm ci` and `npm run build` in `web/`, and copy its `web/dist` into the
 python stage at the path `app/main.py` serves. Keep the non-root user and health check.
 **Validate:** `docker build -t wishlists-check . && docker run -d --name wishlists-check -p 18080:8000 wishlists-check && sleep 5 && curl -s localhost:18080/wishlists/ | grep -c 'id="root"'; docker rm -f wishlists-check` → `1`
-**Status:** ❌
+**Status:** ✅ 2026-12-01 (this commit)
 
 ## Validation
 - `scripts/validate.sh` passes (PASS web build, PASS web test); CI green.

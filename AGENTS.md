@@ -11,7 +11,7 @@ see what has been claimed. The Streamlit version (2023) is tag `v0.1.0`.
 - `app/`: FastAPI. `main.py` (`create_app`, `/health`, `/me`, same-origin write check, JSON errors, SPA serving),
   `config.py` (env, §2), `db.py` (every table of §4, `migrate()`: append to `MIGRATIONS`, never edit one), `auth.py`
   (nginx header auth: `optional_user`, `current_user`, `require_admin`). `tests/`: pytest (`conftest.py` fixtures `app`,
-  `client`, `headers(email, name, admin)`). `web/`: React + Vite (from plan 6). `Dockerfile`: python:3.12-slim, uid 10001.
+  `client`, `headers(email, name, admin)`). `web/`: React + Vite (`src/api.ts` client, `src/me.tsx` `/me` context, `src/App.tsx` routes and gate). `Dockerfile`: python:3.12-slim, uid 10001.
 - `agents/runner.toml`: how the shared agent-runner sees this repo (validate, risk gate, `[release]` tags every merge
   `vX.Y.Z`, `[intake]` queues plans pushed to `main` with `**Queue:** yes`).
 - `data/`: 2023 snapshots of the old Google Sheet; history only.

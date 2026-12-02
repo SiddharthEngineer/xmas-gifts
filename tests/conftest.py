@@ -10,10 +10,12 @@ from app.main import create_app
 
 @pytest.fixture
 def make_app(tmp_path) -> Callable:
-    """Build an app on a fresh temp-file sqlite DB; keyword args override Settings fields."""
+    """Build an app on a fresh temp-file sqlite DB; keyword args override Settings fields. The SPA dist points at an
+    empty path so a local `web/dist` build doesn't change what the tests see."""
 
     def make(**overrides):
-        return create_app(Settings(database_url=f"sqlite:///{tmp_path / 'test.db'}", **overrides))
+        return create_app(Settings(database_url=f"sqlite:///{tmp_path / 'test.db'}", **overrides),
+                          web_dist=tmp_path / "no-web-dist")
 
     return make
 
