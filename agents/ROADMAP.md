@@ -16,7 +16,7 @@ Status: ⏳ queued · 🔄 in progress · 🟡 code done, user steps pending · 
 | W5 | Season rollover review, SSRF-safe link preview | [wishlists-5-season-preview](plans/wishlists-5-season-preview.md) | review | 🔄 | W4 |
 | W6 | React shell in the image: routing, API client, sign-in, no-family, join | [wishlists-6-web-shell](plans/wishlists-6-web-shell.md) | review | 🔄 | W5 |
 | W7 | Dashboard: status colors, My wishlists bar, shopping list | [wishlists-7-web-dashboard](plans/wishlists-7-web-dashboard.md) | low | 🔄 | W6 |
-| W8 | giftful-style wishlist page and editor | [wishlists-8-web-wishlist](plans/wishlists-8-web-wishlist.md) | low | ⏳ | W7 |
+| W8 | giftful-style wishlist page and editor | [wishlists-8-web-wishlist](plans/wishlists-8-web-wishlist.md) | low | 🔄 PR open | W7 |
 | W9 | Kid profiles, list switcher, kid settings, new-season pop-up | [wishlists-9-web-kids-season](plans/wishlists-9-web-kids-season.md) | low | ⏳ | W8 |
 | W10 | Admin pages and the preprod demo seed | [wishlists-10-web-admin](plans/wishlists-10-web-admin.md) | low | ⏳ | W9 |
 

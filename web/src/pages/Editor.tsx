@@ -91,6 +91,7 @@ export default function Editor() {
 
   useEffect(() => {
     setData(null);
+    setError(null);
     setNotFound(false);
     void load();
   }, [load]);

@@ -59,6 +59,8 @@ export default function Wishlist() {
 
   useEffect(() => {
     setData(null);
+    setError(null);
+    setNotFound(false);
     void load();
   }, [load]);
 

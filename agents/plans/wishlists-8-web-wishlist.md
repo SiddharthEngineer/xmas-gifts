@@ -1,5 +1,5 @@
 # Plan: Wishlists 8/10: giftful-style wishlist page and the list editor
-**Status:** ❌ Not started
+**Status:** ✅ Done 2026-12-01 (PR open)
 **Risk:** low (frontend on the reviewed API)
 **Depends on:** wishlists-7-web-dashboard
 **Queue:** yes after wishlists-7-web-dashboard
