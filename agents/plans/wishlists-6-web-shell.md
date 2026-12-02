@@ -48,7 +48,7 @@ a mocked `fetch`.
 text), `ErrorState` (message + Retry). `Join` per §11 item 5, using `GET/POST /join/{token}`; after joining, reload `/me`
 and go to `/`.
 **Validate:** `npm run --prefix web build` → exit 0
-**Status:** ❌
+**Status:** ✅ 2026-12-01 (this commit; `States.tsx` landed with Task 2, whose gate uses it)
 
 ### Task 4: Node stage in the image
 **Runs:** unattended

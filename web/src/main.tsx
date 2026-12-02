@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { BrowserRouter, Link, Route, Routes, useLocation } from "react-router-dom";
 import { ErrorState, Loading, NoFamily, SignedOut } from "./components/States";
 import { MeProvider, useMe } from "./me";
+import Join from "./pages/Join";
 import "./styles.css";
 
 function ComingSoon({ title }: { title: string }) {
@@ -55,7 +56,7 @@ function App() {
             <Route path="/p/:id/edit" element={<ComingSoon title="Edit wishlist" />} />
             <Route path="/me" element={<ComingSoon title="My wishlist" />} />
             <Route path="/admin/*" element={<ComingSoon title="Admin" />} />
-            <Route path="/join/:token" element={<ComingSoon title="Join a family" />} />
+            <Route path="/join/:token" element={<Join />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
         </Gate>
