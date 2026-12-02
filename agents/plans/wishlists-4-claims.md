@@ -43,7 +43,7 @@ price_cents, custom, purchased, shipped, delivered, item_removed, item_edited}]}
 `visible_profiles` → rows `{profile_id, name, avatar_url, kind, families, ideas, status, ignored}` sorted ignored last,
 then by name; `done` = non-ignored rows with status `delivered`; `total` = non-ignored rows. `PUT /ignores/{profile_id}`.
 **Validate:** `scripts/validate.sh` → PASS lines
-**Status:** ✅ 2026-12-01 (this commit)
+**Status:** ✅ 2026-12-01 (32c418f)
 
 ### Task 4: Tests
 **Runs:** unattended
@@ -55,7 +55,7 @@ an owner can call (`/me`, `/profiles/{own}?view=owner`, `/dashboard`, `/shopping
 claims and purchases the owner's items, walk the JSON: nothing reveals those claims (no "claim" keys under the owner's
 own items, no counts changed).
 **Validate:** `scripts/validate.sh` → `PASS pytest`
-**Status:** ❌
+**Status:** ✅ 2026-12-01 (this commit)
 
 ## Validation
 - `scripts/validate.sh` passes.
