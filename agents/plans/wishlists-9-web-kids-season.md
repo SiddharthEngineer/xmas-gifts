@@ -1,5 +1,5 @@
 # Plan: Wishlists 9/10: kid profiles, list switcher, kid settings, new-season pop-up
-**Status:** ❌ Not started
+**Status:** ✅ Done 2026-12-02 (PR open)
 **Risk:** low (frontend on the reviewed API)
 **Depends on:** wishlists-8-web-wishlist
 **Queue:** yes after wishlists-8-web-wishlist
