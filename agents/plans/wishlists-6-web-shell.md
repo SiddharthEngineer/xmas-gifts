@@ -56,7 +56,7 @@ and go to `/`.
 **What:** add a `node:20-slim` stage that runs `npm ci` and `npm run build` in `web/`, and copy its `web/dist` into the
 python stage at the path `app/main.py` serves. Keep the non-root user and health check.
 **Validate:** `docker build -t wishlists-check . && docker run -d --name wishlists-check -p 18080:8000 wishlists-check && sleep 5 && curl -s localhost:18080/wishlists/ | grep -c 'id="root"'; docker rm -f wishlists-check` → `1`
-**Status:** ❌
+**Status:** ✅ 2026-12-01 (this commit)
 
 ## Validation
 - `scripts/validate.sh` passes (PASS web build, PASS web test); CI green.

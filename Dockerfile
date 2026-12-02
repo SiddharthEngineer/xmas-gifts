@@ -1,3 +1,12 @@
+# Build the SPA (design §2: one image serves the API and the built web/dist).
+FROM node:20-slim AS web
+
+WORKDIR /web
+COPY web/package.json web/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY web/ ./
+RUN npm run build
+
 FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
@@ -12,6 +21,8 @@ COPY requirements.txt .
 RUN pip install -r requirements.txt
 
 COPY app/ app/
+# app/main.py serves web/dist next to the app package.
+COPY --from=web /web/dist web/dist/
 
 RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin wishlists
 USER 10001
