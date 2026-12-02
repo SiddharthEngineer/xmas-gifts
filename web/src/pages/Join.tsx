@@ -1,18 +1,10 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
 import { api, ApiError, type JoinInfo, type JoinResult } from "../api";
-import { ErrorState, Loading, signInHref } from "../components/States";
+import { Card, ErrorState, Loading, signInHref } from "../components/States";
 import { useMe } from "../me";
 
 type Load = { state: "loading" } | { state: "dead" } | { state: "error"; message: string } | { state: "ok"; info: JoinInfo };
-
-function Card({ children }: { children: ReactNode }) {
-  return (
-    <div className="page center">
-      <div className="card card-narrow stack">{children}</div>
-    </div>
-  );
-}
 
 function DeadLink() {
   return (
@@ -51,10 +43,13 @@ export default function Join() {
     setJoinError(null);
     try {
       await api.post<JoinResult>(path);
-      await reload();
-      navigate("/", { replace: true });
+      // Joined; if /me can't be refreshed, a full page load fetches it again rather than showing stale "no family".
+      if (await reload()) navigate("/", { replace: true });
+      else window.location.assign("/wishlists/");
     } catch (e) {
       if (e instanceof ApiError && e.status === 404) setLoad({ state: "dead" });
+      // Signed out since the page loaded: refreshing /me switches this page to its sign-in link.
+      else if (e instanceof ApiError && e.status === 401) await reload();
       else setJoinError(e instanceof ApiError ? e.message : "Something went wrong. Please try again.");
       setJoining(false);
     }

@@ -1,5 +1,5 @@
 # Plan: Wishlists 6/10: React app shell in the image (routing, API client, sign-in, no-family, join)
-**Status:** 🚧 In progress
+**Status:** ✅ Done 2026-12-01
 **Risk:** review (Dockerfile gains a node build stage)
 **Depends on:** wishlists-5-season-preview
 **Queue:** yes after wishlists-5-season-preview
@@ -53,7 +53,7 @@ and go to `/`.
 ### Task 4: Node stage in the image
 **Runs:** unattended
 **Files:** Dockerfile (modify)
-**What:** add a `node:20-slim` stage that runs `npm ci` and `npm run build` in `web/`, and copy its `web/dist` into the
+**What:** add a `node:22-slim` stage (plan said 20, which is past end of life) that runs `npm ci` and `npm run build` in `web/`, and copy its `web/dist` into the
 python stage at the path `app/main.py` serves. Keep the non-root user and health check.
 **Validate:** `docker build -t wishlists-check . && docker run -d --name wishlists-check -p 18080:8000 wishlists-check && sleep 5 && curl -s localhost:18080/wishlists/ | grep -c 'id="root"'; docker rm -f wishlists-check` → `1`
 **Status:** ✅ 2026-12-01 (this commit)
