@@ -1,5 +1,5 @@
 # Plan: Wishlists 6/10: React app shell in the image (routing, API client, sign-in, no-family, join)
-**Status:** ❌ Not started
+**Status:** 🚧 In progress
 **Risk:** review (Dockerfile gains a node build stage)
 **Depends on:** wishlists-5-season-preview
 **Queue:** yes after wishlists-5-season-preview
@@ -26,7 +26,7 @@ reach before the main pages exist: signed out, signed in with no family, and the
 (defer) and has `<ef-site-header active="wishlists"></ef-site-header>` above `#root`; title "Xmas Wishlists".
 Generate the lockfile with `npm install --prefix web`.
 **Validate:** `npm ci --prefix web && npm run --prefix web build` → exit 0
-**Status:** ❌
+**Status:** ✅ 2026-12-01 (this commit)
 
 ### Task 2: API client and app frame
 **Runs:** unattended
