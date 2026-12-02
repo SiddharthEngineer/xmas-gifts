@@ -166,3 +166,48 @@ export interface JoinResult {
   member: true;
   joined: boolean;
 }
+
+// --- Admin (§10 /admin/*; no claims) --------------------------------------------------------------------------------
+
+export interface AdminFamilySummary {
+  id: number;
+  name: string;
+  slug: string;
+  created_at: string;
+  archived_at: string | null;
+  member_count: number;
+  invite_url: string;
+  invite_enabled: boolean;
+}
+
+export interface AdminMember {
+  email: string;
+  name: string | null;
+  source: "admin" | "link";
+  joined_at: string;
+  signed_in: boolean;
+}
+
+export interface AdminFamily extends AdminFamilySummary {
+  members: AdminMember[];
+  kids: { id: number; name: string; parents: string[] }[];
+}
+
+export interface AddMembersResult {
+  added: string[];
+  skipped: string[];
+  invalid: string[];
+}
+
+export interface AdminOverviewProfile {
+  id: number;
+  name: string;
+  kind: ProfileKind;
+  families: string[];
+  item_count: number;
+}
+
+export interface AdminOverview {
+  season: number;
+  profiles: AdminOverviewProfile[];
+}

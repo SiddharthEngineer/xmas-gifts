@@ -1,5 +1,5 @@
 # Plan: Wishlists 10/10: admin pages and a preprod demo seed
-**Status:** ❌ Not started
+**Status:** 🚧 In progress
 **Risk:** low (frontend on the reviewed admin API, plus a seed script)
 **Depends on:** wishlists-9-web-kids-season
 **Queue:** yes after wishlists-9-web-kids-season
@@ -26,7 +26,7 @@ members table (email, name or "not signed in yet", via admin/link, joined date, 
 (textarea, comma or newline separated; shows added / skipped / invalid), invite link with Copy, Turn off/on, Rotate
 (confirm: "the old link stops working"), and kids shown through their parents.
 **Validate:** `npm run --prefix web build` → exit 0
-**Status:** ❌
+**Status:** ✅ 2026-12-02 (Task 1 commit)
 
 ### Task 2: Overview and routes
 **Runs:** unattended
