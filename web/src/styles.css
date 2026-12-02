@@ -891,3 +891,50 @@ h3 {
     padding: 24px;
   }
 }
+
+/* Kid settings (§11 item 3) */
+.kid-settings summary {
+  min-height: var(--tap);
+  display: flex;
+  align-items: center;
+  cursor: pointer;
+}
+
+.kid-settings h3 {
+  margin: 0;
+  font-size: 16px;
+}
+
+.field {
+  display: block;
+  font-weight: 600;
+}
+
+.managers {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.managers li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 0;
+}
+
+.manager-text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.manager-add {
+  display: flex;
+  gap: 8px;
+}
+
+.manager-add .input {
+  flex: 1;
+  min-width: 0;
+}

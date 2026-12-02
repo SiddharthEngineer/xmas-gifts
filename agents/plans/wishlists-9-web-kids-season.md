@@ -32,7 +32,7 @@ with Me and each kid, plus "+ Add a kid".
 **What:** in the kid's editor: rename, photo URL, co-managers list (email, "signed in" or "invited") with Add and Remove,
 Delete kid (confirm, then go to `/`).
 **Validate:** `npm run --prefix web build` → exit 0
-**Status:** ❌
+**Status:** ✅ 2026-12-02 (this commit; also rendered from `Editor.tsx` with its styles in `styles.css`)
 
 ### Task 3: New-season pop-up
 **Runs:** unattended

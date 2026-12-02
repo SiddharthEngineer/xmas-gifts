@@ -4,6 +4,7 @@ import { api, ApiError, errorMessage, type OwnerItem, type Profile, type Profile
 import { AddKidDialog } from "../components/AddKidDialog";
 import { GiftCard } from "../components/GiftCard";
 import { ItemSheet } from "../components/ItemSheet";
+import { KidSettings } from "../components/KidSettings";
 import { ListSwitcher } from "../components/ListSwitcher";
 import { SortableGrid } from "../components/SortableGrid";
 import { Card, ErrorState, Loading } from "../components/States";
@@ -176,6 +177,10 @@ export default function Editor() {
       </header>
 
       <NoteEditor key={profile.id} profile={profile} onSaved={(p) => setData((d) => d && { ...d, profile: p })} />
+
+      {profile.kind === "kid" && (
+        <KidSettings key={profile.id} profile={profile} onSaved={(p) => setData((d) => d && { ...d, profile: p })} />
+      )}
 
       <SortableGrid
         items={items}
