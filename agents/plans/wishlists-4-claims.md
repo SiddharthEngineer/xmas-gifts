@@ -1,5 +1,5 @@
 # Plan: Wishlists 4/10: claims, shopping list, status, Ignore, dashboard API
-**Status:** ❌ Not started
+**Status:** ✅ Done 2026-12-01 (PR pending review)
 **Risk:** review (claims are the surprise-keeping core; concurrency on claim)
 **Depends on:** wishlists-3-items
 **Queue:** yes after wishlists-3-items
@@ -55,7 +55,7 @@ an owner can call (`/me`, `/profiles/{own}?view=owner`, `/dashboard`, `/shopping
 claims and purchases the owner's items, walk the JSON: nothing reveals those claims (no "claim" keys under the owner's
 own items, no counts changed).
 **Validate:** `scripts/validate.sh` → `PASS pytest`
-**Status:** ✅ 2026-12-01 (this commit)
+**Status:** ✅ 2026-12-01 (6011f31)
 
 ## Validation
 - `scripts/validate.sh` passes.
