@@ -39,7 +39,7 @@ no families and no kids (except on `/join/*` and `/admin/*` for admins) → `NoF
 CSS variables, card, button, pill and layout basics, mobile-first. `api.test.ts`: error mapping and JSON handling with
 a mocked `fetch`.
 **Validate:** `npm run --prefix web test` → passes
-**Status:** ❌
+**Status:** ✅ 2026-12-01 (this commit)
 
 ### Task 3: Signed-out, no-family and join screens
 **Runs:** unattended
