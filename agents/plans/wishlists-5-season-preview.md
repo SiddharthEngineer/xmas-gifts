@@ -1,5 +1,5 @@
 # Plan: Wishlists 5/10: season rollover with keep/remove review, SSRF-safe link preview
-**Status:** 🟡 In progress
+**Status:** ✅ Done 2026-12-01
 **Risk:** review (the preview fetches arbitrary URLs from the server)
 **Depends on:** wishlists-4-claims
 **Queue:** yes after wishlists-4-claims
