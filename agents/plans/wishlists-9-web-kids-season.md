@@ -41,7 +41,7 @@ Delete kid (confirm, then go to `/`).
 lists them (title, price, small image) each with a Keep / Remove toggle (default Keep), Keep all, Remove all and Done →
 `POST /profiles/{id}/review`, then reload the list. Tests: toggles, Keep all / Remove all, the payload sent.
 **Validate:** `npm run --prefix web test` → passes
-**Status:** ❌
+**Status:** ✅ 2026-12-02 (this commit; the editor spoiler test in `Wishlist.test.tsx` now matches the profile path exactly, so the owner-safe `/review` call passes it, and asserts `/review` is called)
 
 ## Validation
 - `scripts/validate.sh` passes.

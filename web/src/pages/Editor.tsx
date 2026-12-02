@@ -6,6 +6,7 @@ import { GiftCard } from "../components/GiftCard";
 import { ItemSheet } from "../components/ItemSheet";
 import { KidSettings } from "../components/KidSettings";
 import { ListSwitcher } from "../components/ListSwitcher";
+import { SeasonReview } from "../components/SeasonReview";
 import { SortableGrid } from "../components/SortableGrid";
 import { Card, ErrorState, Loading } from "../components/States";
 import { Toast, useToast } from "../components/Toast";
@@ -220,6 +221,7 @@ export default function Editor() {
         </div>
       )}
 
+      <SeasonReview key={profile.id} profileId={profile.id} onDone={() => void load()} />
       {addKid}
       <Toast message={toast} />
     </main>
