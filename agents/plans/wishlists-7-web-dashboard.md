@@ -34,7 +34,7 @@ to reach your own and your kids' lists; and your shopping list with Purchased, S
 (claimed + purchased) / Done, family picker when the user has more than one family. On a phone the table becomes stacked
 rows with the same content.
 **Validate:** `npm run --prefix web build` → exit 0
-**Status:** ❌
+**Status:** ✅ 2026-12-01 (this commit)
 
 ### Task 3: Shopping list and Families menu
 **Runs:** unattended
