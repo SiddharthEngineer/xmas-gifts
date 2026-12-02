@@ -2,19 +2,13 @@ import type { ReactNode } from "react";
 import { BrowserRouter, Link, Route, Routes, useLocation } from "react-router-dom";
 import { Card, ErrorState, Loading, NoFamily, SignedOut } from "./components/States";
 import { MeProvider, useMe } from "./me";
+import AdminFamilies from "./pages/AdminFamilies";
+import AdminFamily from "./pages/AdminFamily";
+import AdminOverview from "./pages/AdminOverview";
 import Dashboard from "./pages/Dashboard";
 import Editor from "./pages/Editor";
 import Join from "./pages/Join";
 import Wishlist from "./pages/Wishlist";
-
-function ComingSoon({ title }: { title: string }) {
-  return (
-    <Card>
-      <h1>{title}</h1>
-      <p className="muted">Coming soon.</p>
-    </Card>
-  );
-}
 
 function NotFound() {
   return (
@@ -25,6 +19,12 @@ function NotFound() {
       </Link>
     </Card>
   );
+}
+
+/** Admin pages are a "Page not found" for everyone else (the API answers 403 anyway). */
+function AdminOnly({ children }: { children: ReactNode }) {
+  const { me } = useMe();
+  return me?.admin ? <>{children}</> : <NotFound />;
 }
 
 /** Signed out → SignedOut; signed in with no family and no kids → NoFamily, except where those screens don't apply. */
@@ -38,7 +38,7 @@ function Gate({ children }: { children: ReactNode }) {
   if (onJoin) return <>{children}</>;
   if (!me.signed_in) return <SignedOut loginUrl={me.login_url} />;
   const onAdmin = pathname === "/admin" || pathname.startsWith("/admin/");
-  if (me.families.length === 0 && me.kids.length === 0 && !(me.admin && onAdmin)) return <NoFamily />;
+  if (me.families.length === 0 && me.kids.length === 0 && !(me.admin && onAdmin)) return <NoFamily admin={me.admin} />;
   return <>{children}</>;
 }
 
@@ -52,7 +52,9 @@ export default function App() {
             <Route path="/p/:id" element={<Wishlist />} />
             <Route path="/p/:id/edit" element={<Editor />} />
             <Route path="/me" element={<Editor />} />
-            <Route path="/admin/*" element={<ComingSoon title="Admin" />} />
+            <Route path="/admin" element={<AdminOnly><AdminFamilies /></AdminOnly>} />
+            <Route path="/admin/families/:id" element={<AdminOnly><AdminFamily /></AdminOnly>} />
+            <Route path="/admin/overview" element={<AdminOnly><AdminOverview /></AdminOnly>} />
             <Route path="/join/:token" element={<Join />} />
             <Route path="*" element={<NotFound />} />
           </Routes>

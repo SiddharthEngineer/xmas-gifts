@@ -34,7 +34,7 @@ members table (email, name or "not signed in yet", via admin/link, joined date, 
 **What:** `/admin/overview`: table of profiles (name, kind, families, ideas), sorted with zero-idea people first. Wire
 the three admin routes; an "Admin" link on the dashboard only when `/me` says admin.
 **Validate:** `npm run --prefix web build && npm run --prefix web test` → exit 0
-**Status:** ❌
+**Status:** ✅ 2026-12-02 (Task 2 commit; routes live in `web/src/App.tsx`, not `main.tsx`)
 
 ### Task 3: Demo seed
 **Runs:** unattended

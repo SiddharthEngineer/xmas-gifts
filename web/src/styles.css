@@ -999,3 +999,74 @@ h3 {
     grid-column: auto;
   }
 }
+
+/* Admin (§11 item 4) */
+.head-actions {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+}
+
+.admin > * + * {
+  margin-top: 16px;
+}
+
+.admin .section-head h1 {
+  margin: 0;
+}
+
+.admin-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 15px;
+}
+
+.admin-table th {
+  text-align: left;
+  font-weight: 600;
+  font-size: 13px;
+  color: var(--muted);
+  padding: 6px 8px 6px 0;
+}
+
+.admin-table td {
+  padding: 10px 8px 10px 0;
+  border-top: 1px solid var(--border);
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+
+.admin-table td .tag {
+  margin-left: 6px;
+}
+
+.admin-table td .tags .tag {
+  margin-left: 0;
+}
+
+.admin-table tr.empty td:last-child {
+  color: var(--cranberry);
+  font-weight: 600;
+}
+
+.admin-table tr.archived td {
+  color: var(--muted);
+}
+
+.admin-table .link-button {
+  min-height: 44px;
+}
+
+.add-result {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}

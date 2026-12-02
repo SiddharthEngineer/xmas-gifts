@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from "react";
+import { Link } from "react-router-dom";
 
 /** `login_url` from /me with `next` set to `path` (a full /wishlists/... path). */
 export function signInHref(loginUrl: string, path: string): string {
@@ -36,11 +37,16 @@ export function SignedOut({ loginUrl }: { loginUrl: string }) {
 }
 
 /** §11 item 6: signed in, but no family and no kids. */
-export function NoFamily() {
+export function NoFamily({ admin = false }: { admin?: boolean }) {
   return (
     <Card>
       <h1>Xmas Wishlists</h1>
       <p>You're not in a wishlist family yet. Ask Siddharth to add you, or use the invite link he sends you.</p>
+      {admin && (
+        <Link className="button" to="/admin">
+          Admin
+        </Link>
+      )}
     </Card>
   );
 }

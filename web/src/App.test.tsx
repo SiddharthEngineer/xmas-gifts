@@ -64,9 +64,9 @@ describe("gate", () => {
   });
 
   it("lets an admin with no family reach /admin but not the dashboard", async () => {
-    serve(() => [200, { ...NO_FAMILY, admin: true }]);
-    visit("/admin/families/1");
-    expect(await screen.findByRole("heading", { name: "Admin" })).toBeTruthy();
+    serve((_m, path) => (path === "/me" ? [200, { ...NO_FAMILY, admin: true }] : [200, { families: [] }]));
+    visit("/admin");
+    expect(await screen.findByRole("heading", { name: "Families" })).toBeTruthy();
     cleanup();
     visit("/");
     expect(await screen.findByText(/not in a wishlist family yet/)).toBeTruthy();
@@ -122,5 +122,90 @@ describe("join page", () => {
     serve((_m, path) => (path === "/me" ? [200, IN_FAMILY] : [200, { ...info, member: true }]));
     visit("/join/tok1");
     expect(await screen.findByRole("heading", { name: "Christmas 2026" })).toBeTruthy();
+  });
+});
+
+describe("admin", () => {
+  const ADMIN: Me = { ...IN_FAMILY, admin: true };
+  const FAMILY = {
+    id: 1, name: "Smiths", slug: "smiths", created_at: "2026-11-01T00:00:00Z", archived_at: null, member_count: 2,
+    invite_url: "/wishlists/join/tok1", invite_enabled: true,
+    members: [
+      { email: "ann@example.com", name: "Ann", source: "admin", joined_at: "2026-11-01T00:00:00Z", signed_in: true },
+      { email: "bob@example.com", name: null, source: "admin", joined_at: "2026-11-02T00:00:00Z", signed_in: false },
+    ],
+    kids: [{ id: 5, name: "Bo", parents: ["ann@example.com"] }],
+  };
+
+  it("shows Page not found on /admin to a non-admin, and no Admin link on the dashboard", async () => {
+    const calls = serve(() => [200, IN_FAMILY]);
+    visit("/admin/overview");
+    expect(await screen.findByRole("heading", { name: "Page not found" })).toBeTruthy();
+    expect(calls.some((c) => c.includes("/admin"))).toBe(false);
+    cleanup();
+    visit("/");
+    expect(await screen.findByRole("heading", { name: "Christmas 2026" })).toBeTruthy();
+    expect(screen.queryByRole("link", { name: "Admin" })).toBeNull();
+  });
+
+  it("shows the Admin link on the dashboard to the admin", async () => {
+    serve(() => [200, ADMIN]);
+    visit("/");
+    expect(await screen.findByRole("link", { name: "Admin" })).toBeTruthy();
+  });
+
+  it("lists members, kids through parents and the invite link", async () => {
+    serve((_m, path) => (path === "/me" ? [200, ADMIN] : [200, FAMILY]));
+    visit("/admin/families/1");
+    expect(await screen.findByText("not signed in yet")).toBeTruthy();
+    expect(screen.getByText("via ann@example.com")).toBeTruthy();
+    const link = screen.getByRole("textbox", { name: "Invite link" }) as HTMLInputElement;
+    expect(link.value).toBe(`${window.location.origin}/wishlists/join/tok1`);
+  });
+
+  it("adds people by email and shows added, skipped and invalid", async () => {
+    let sent: unknown = null;
+    vi.stubGlobal("fetch", vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
+      const path = String(url).replace("/wishlists/api", "");
+      if (init?.method === "POST") sent = JSON.parse(String(init.body));
+      const body = path === "/me" ? ADMIN : init?.method === "POST"
+        ? { added: ["cy@example.com"], skipped: ["ann@example.com"], invalid: ["nope"] } : FAMILY;
+      return new Response(JSON.stringify(body), { status: 200 });
+    }));
+    visit("/admin/families/1");
+    fireEvent.change(await screen.findByRole("textbox", { name: "Add by email" }), {
+      target: { value: "cy@example.com,\nann@example.com, nope" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+    expect(await screen.findByText("Added: cy@example.com")).toBeTruthy();
+    expect(screen.getByText("Skipped (already members): ann@example.com")).toBeTruthy();
+    expect(screen.getByText("Invalid: nope")).toBeTruthy();
+    expect(sent).toEqual({ emails: ["cy@example.com", "ann@example.com", "nope"] });
+  });
+
+  it("confirms before rotating the invite link", async () => {
+    const calls = serve((method, path) =>
+      path === "/me" ? [200, ADMIN]
+        : method === "POST" ? [200, { invite_url: "/wishlists/join/tok2", invite_enabled: true }] : [200, FAMILY]);
+    visit("/admin/families/1");
+    fireEvent.click(await screen.findByRole("button", { name: "Rotate" }));
+    expect(screen.getByText("The old link stops working.")).toBeTruthy();
+    expect(calls).not.toContain("POST /admin/families/1/invite");
+    fireEvent.click(screen.getAllByRole("button", { name: "Rotate" })[1]);
+    await screen.findByDisplayValue(`${window.location.origin}/wishlists/join/tok2`);
+    expect(calls).toContain("POST /admin/families/1/invite");
+  });
+
+  it("sorts the overview with zero-idea people first", async () => {
+    const overview = { season: 2026, profiles: [
+      { id: 1, name: "Ann", kind: "person", families: ["Smiths"], item_count: 3 },
+      { id: 2, name: "Zed", kind: "person", families: ["Smiths"], item_count: 0 },
+      { id: 3, name: "Bo", kind: "kid", families: [], item_count: 0 },
+    ] };
+    serve((_m, path) => (path === "/me" ? [200, ADMIN] : [200, overview]));
+    visit("/admin/overview");
+    await screen.findByRole("heading", { name: "Overview 2026" });
+    const names = screen.getAllByRole("row").slice(1).map((r) => r.querySelector("td")?.textContent);
+    expect(names).toEqual(["Bo", "Zed", "Ann"]);
   });
 });
