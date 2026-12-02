@@ -48,7 +48,7 @@ blur and fills empty fields (title, image, price), then title, description, pric
 wanted; Save creates or patches. Delete asks to confirm. Inline note editor ("Sizes and favourites"). Add
 `@dnd-kit/core` and `@dnd-kit/sortable`.
 **Validate:** `npm run --prefix web build && npm run --prefix web test` → exit 0
-**Status:** ❌
+**Status:** ✅ 2026-12-01 (this commit; also added `@dnd-kit/utilities`)
 
 ### Task 4: Routes
 **Runs:** unattended
