@@ -24,7 +24,7 @@ with a status worked out from their own claims.
 **What:** `POST /items/{id}/claim` and `DELETE /items/{id}/claim` per §7, with error codes `already_claimed`,
 `own_list`, `purchased`, and 404 when the item isn't viewable, isn't active or isn't in the current season.
 **Validate:** `scripts/validate.sh` → PASS lines
-**Status:** ❌
+**Status:** ✅ 2026-12-01 (this commit)
 
 ### Task 2: Shopping list
 **Runs:** unattended
