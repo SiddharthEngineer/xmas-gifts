@@ -15,8 +15,8 @@ from sqlalchemy.engine import Connection
 from .admin import EMAIL_RE
 from .auth import User, current_user, normalize_email
 from .db import claims, items, now_iso, profile_managers, profiles, users
-from .items import giver_items, http_url, owner_items
-from .seasons import current_season
+from .items import giver_items, http_url, owner_item, owner_items
+from .seasons import current_season, rollover
 from .visibility import NOT_FOUND, can_edit, can_view, require_edit, require_view
 
 router = APIRouter(prefix="/wishlists/api")
@@ -41,6 +41,11 @@ class ProfilePatch(BaseModel):
 
 class ManagerIn(BaseModel):
     email: str
+
+
+class ReviewIn(BaseModel):
+    keep: list[int] = []
+    remove: list[int] = []
 
 
 def profile_json(row) -> dict:
@@ -91,13 +96,14 @@ def drop_unviewable_kid_claims(conn: Connection, profile_id: int) -> None:
 def get_profile(profile_id: int, request: Request, view: Literal["owner", "giver"] = "giver",
                 user: User = Depends(current_user)) -> dict:
     season = current_season(settings=request.app.state.settings)
-    with request.app.state.engine.connect() as conn:
+    with request.app.state.engine.begin() as conn:
         require_view(conn, user.id, profile_id)
         row = _profile(conn, profile_id)
         editor = can_edit(conn, user.id, profile_id)
         if view == "owner" and not editor:
             raise HTTPException(404, detail=NOT_FOUND)
         if view == "owner" or row["user_id"] == user.id:
+            rollover(conn, profile_id, season)
             listed = owner_items(conn, profile_id, season)
         else:
             listed = giver_items(conn, profile_id, season, user.id)
@@ -189,3 +195,49 @@ def remove_manager(profile_id: int, email: str, request: Request, user: User = D
             profile_managers.c.profile_id == profile_id, profile_managers.c.email == email))
         drop_unviewable_kid_claims(conn, profile_id)
         return {"managers": _managers(conn, profile_id)}
+
+
+def _pending_rows(conn: Connection, profile_id: int):
+    return conn.execute(
+        sa.select(items)
+        .where(items.c.profile_id == profile_id, items.c.status == "pending_review")
+        .order_by(items.c.season, items.c.position, items.c.id)
+    ).mappings().all()
+
+
+@router.get("/profiles/{profile_id}/review")
+def get_review(profile_id: int, request: Request, user: User = Depends(current_user)) -> dict:
+    """Last season's leftovers for the editor's keep/remove pop-up (§8). Bought or not, every item is listed the same
+    way (decision 1), so the list gives nothing away."""
+    season = current_season(settings=request.app.state.settings)
+    with request.app.state.engine.begin() as conn:
+        require_edit(conn, user.id, profile_id)
+        rollover(conn, profile_id, season)
+        return {"season": season, "items": [owner_item(r) for r in _pending_rows(conn, profile_id)]}
+
+
+@router.post("/profiles/{profile_id}/review")
+def post_review(profile_id: int, body: ReviewIn, request: Request, user: User = Depends(current_user)) -> dict:
+    """Every pending item exactly once in `keep` or `remove`. Kept items join this season's list at the end, in their
+    old order; removed ones are soft deleted. Then the profile counts as reviewed for this season."""
+    season = current_season(settings=request.app.state.settings)
+    with request.app.state.engine.begin() as conn:
+        require_edit(conn, user.id, profile_id)
+        rollover(conn, profile_id, season)
+        pending = _pending_rows(conn, profile_id)
+        chosen = body.keep + body.remove
+        if len(chosen) != len(set(chosen)) or set(chosen) != {r["id"] for r in pending}:
+            raise HTTPException(400, detail={"error": "bad_review",
+                                             "message": "Choose keep or remove for every item, once each."})
+        keep = set(body.keep)
+        last = conn.execute(sa.select(sa.func.max(items.c.position)).where(
+            items.c.profile_id == profile_id, items.c.season == season, items.c.status == "active")).scalar() or 0
+        for r in pending:
+            if r["id"] in keep:
+                last += 1
+                conn.execute(items.update().where(items.c.id == r["id"])
+                             .values(season=season, status="active", position=last))
+            else:
+                conn.execute(items.update().where(items.c.id == r["id"]).values(status="deleted"))
+        conn.execute(profiles.update().where(profiles.c.id == profile_id).values(reviewed_season=season))
+        return {"season": season, "items": owner_items(conn, profile_id, season)}

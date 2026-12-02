@@ -18,6 +18,7 @@ from . import claims as claims_api
 from . import dashboard as dashboard_api
 from . import families as families_api
 from . import items as items_api
+from . import preview as preview_api
 from . import profiles as profiles_api
 from .db import families, make_engine, memberships, migrate, profile_managers, profiles
 
@@ -138,6 +139,10 @@ def create_app(settings: Settings | None = None, web_dist: Path | None = None) -
     app.state.settings = settings
     app.state.engine = engine
     app.state.join_limiter = families_api.RateLimiter(families_api.JOIN_LIMIT, families_api.JOIN_WINDOW_S)
+    app.state.preview_limiter = families_api.RateLimiter(preview_api.PREVIEW_LIMIT, preview_api.PREVIEW_WINDOW_S)
+    # The link preview's network: None means the real one; tests swap in an httpx.MockTransport and a fake resolver.
+    app.state.preview_transport = None
+    app.state.preview_resolver = None
 
     @app.middleware("http")
     async def same_origin_writes(request: Request, call_next):
@@ -165,6 +170,7 @@ def create_app(settings: Settings | None = None, web_dist: Path | None = None) -
     app.include_router(families_api.router)
     app.include_router(admin_api.router)
     app.include_router(profiles_api.router)
+    app.include_router(preview_api.router)
     app.include_router(items_api.router)
     app.include_router(claims_api.router)
     app.include_router(dashboard_api.router)

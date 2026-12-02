@@ -1,5 +1,5 @@
 # Plan: Wishlists 5/10: season rollover with keep/remove review, SSRF-safe link preview
-**Status:** ❌ Not started
+**Status:** ✅ Done 2026-12-01
 **Risk:** review (the preview fetches arbitrary URLs from the server)
 **Depends on:** wishlists-4-claims
 **Queue:** yes after wishlists-4-claims
@@ -27,7 +27,7 @@ nothing else); call it when an editor reads `/profiles/{id}?view=owner`. `GET /p
 kept items move to the current season as `active` at the end in their old order, removed → `deleted`, then
 `reviewed_season = season`. The giver view and dashboard ideas count ignore `pending_review` items.
 **Validate:** `scripts/validate.sh` → PASS lines
-**Status:** ❌
+**Status:** ✅ 2026-12-01 (this commit)
 
 ### Task 2: Link preview
 **Runs:** unattended
@@ -37,7 +37,7 @@ checks, ≤ 3 redirects (each re-checked), 5 s timeout, 1 MB cap (stream and sto
 (`og:*`, `product:price:*`, JSON-LD `Product`/`Offer` price, `<title>`), price parsed to cents, and a per-user limit of
 20 per minute (429). Failures return `{site_name}` only.
 **Validate:** `scripts/validate.sh` → PASS lines
-**Status:** ❌
+**Status:** ✅ 2026-12-01 (this commit)
 
 ### Task 3: Tests
 **Runs:** unattended
@@ -48,7 +48,7 @@ Preview: OG page → title/image/price; JSON-LD price; `<title>` fallback; refus
 `http://169.254.169.254`, `file:///etc/passwd`, a public host resolving to a private address, a redirect to a private
 address; oversize body stops at 1 MB; timeout → `{site_name}`; rate limit 429.
 **Validate:** `scripts/validate.sh` → `PASS pytest`
-**Status:** ❌
+**Status:** ✅ 2026-12-01 (this commit)
 
 ## Validation
 - `scripts/validate.sh` passes.
