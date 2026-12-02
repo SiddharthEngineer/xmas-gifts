@@ -1,5 +1,5 @@
 # Plan: Wishlists 7/10: dashboard (people table with status colors, My wishlists bar, shopping list)
-**Status:** ❌ Not started
+**Status:** 🚧 In progress
 **Risk:** low (frontend on the reviewed API)
 **Depends on:** wishlists-6-web-shell
 **Queue:** yes after wishlists-6-web-shell
@@ -23,7 +23,7 @@ to reach your own and your kids' lists; and your shopping list with Purchased, S
 **What:** `STATUS_LABEL`, `STATUS_CLASS` for the four statuses; `cascade(state, field, value)` for the three boxes;
 `StatusPill` showing the color and the word. Tests for every cascade case and label.
 **Validate:** `npm run --prefix web test` → passes
-**Status:** ❌
+**Status:** ✅ 2026-12-01 (this commit)
 
 ### Task 2: People table and My wishlists bar
 **Runs:** unattended
