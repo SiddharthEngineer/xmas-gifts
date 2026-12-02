@@ -1,5 +1,5 @@
 # Plan: Wishlists 8/10: giftful-style wishlist page and the list editor
-**Status:** ❌ Not started
+**Status:** ✅ Done 2026-12-01 (PR open)
 **Risk:** low (frontend on the reviewed API)
 **Depends on:** wishlists-7-web-dashboard
 **Queue:** yes after wishlists-7-web-dashboard
@@ -28,7 +28,7 @@ Visit store; giver mode adds Claim / "Claimed" (dimmed) / "Claimed by you" + Unc
 **never** renders claim fields. Tests: giver states; owner mode renders no "Claimed" text even if the item object carries
 claim fields.
 **Validate:** `npm run --prefix web test` → passes
-**Status:** ❌
+**Status:** ✅ 2026-12-01 (this commit)
 
 ### Task 2: Wishlist page (giver view)
 **Runs:** unattended
@@ -37,7 +37,7 @@ claim fields.
 after unclaimed), responsive grid (1 / 2 / 3–4 columns), optimistic claim/unclaim with rollback and a toast for 409s
 ("Someone just claimed this"). "Edit list" button when `can_edit`. 404 → a friendly "List not found" with a link home.
 **Validate:** `npm run --prefix web build` → exit 0
-**Status:** ❌
+**Status:** ✅ 2026-12-01 (this commit)
 
 ### Task 3: Editor with add/edit sheet and reorder
 **Runs:** unattended
@@ -48,14 +48,14 @@ blur and fills empty fields (title, image, price), then title, description, pric
 wanted; Save creates or patches. Delete asks to confirm. Inline note editor ("Sizes and favourites"). Add
 `@dnd-kit/core` and `@dnd-kit/sortable`.
 **Validate:** `npm run --prefix web build && npm run --prefix web test` → exit 0
-**Status:** ❌
+**Status:** ✅ 2026-12-01 (this commit; also added `@dnd-kit/utilities`)
 
 ### Task 4: Routes
 **Runs:** unattended
 **Files:** web/src/main.tsx (modify), web/src/styles.css (modify)
 **What:** wire `/p/:id`, `/p/:id/edit` and `/me`; styles for the grid, cards and sheet at 390 px and 1280 px.
 **Validate:** `scripts/validate.sh` → PASS lines
-**Status:** ❌
+**Status:** ✅ 2026-12-01 (this commit; routes live in `web/src/App.tsx`, plus page tests in `web/src/pages/Wishlist.test.tsx`)
 
 ## Validation
 - `scripts/validate.sh` passes.
