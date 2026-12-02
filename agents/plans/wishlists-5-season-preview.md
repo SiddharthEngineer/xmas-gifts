@@ -48,7 +48,7 @@ Preview: OG page → title/image/price; JSON-LD price; `<title>` fallback; refus
 `http://169.254.169.254`, `file:///etc/passwd`, a public host resolving to a private address, a redirect to a private
 address; oversize body stops at 1 MB; timeout → `{site_name}`; rate limit 429.
 **Validate:** `scripts/validate.sh` → `PASS pytest`
-**Status:** ❌
+**Status:** ✅ 2026-12-01 (this commit)
 
 ## Validation
 - `scripts/validate.sh` passes.

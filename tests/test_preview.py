@@ -1,0 +1,215 @@
+"""Link preview (design.md §9). No real network: a fake resolver and an httpx.MockTransport stand in for DNS and HTTP."""
+
+import gzip
+import ipaddress
+from types import SimpleNamespace
+
+import httpx
+import pytest
+
+from app import preview
+from app.preview import MAX_BYTES, fetch_preview, price_to_cents
+
+API = "/wishlists/api"
+PUBLIC = "93.184.216.34"
+DNS = {"shop.example": [PUBLIC], "www.shop.example": [PUBLIC], "other.example": ["2606:2800:220:1::1"],
+       "sneaky.example": [PUBLIC, "10.1.2.3"], "internal.example": ["192.168.1.10"],
+       "mapped.example": ["::ffff:127.0.0.1"]}
+
+OG_PAGE = """<!doctype html><html><head>
+<title>Ignored title</title>
+<meta property="og:title" content="Lego Castle &amp; Knights">
+<meta property="og:image" content="/img/castle.jpg">
+<meta property="og:site_name" content="Shop Example">
+<meta property="product:price:amount" content="1,299.99">
+<meta property="product:price:currency" content="usd">
+</head><body></body></html>"""
+
+JSON_LD_PAGE = """<html><head><title>Teddy | Shop</title>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [
+  {"@type": "WebPage", "name": "x"},
+  {"@type": "Product", "name": "Teddy", "offers": [{"@type": "Offer", "price": 24.5, "priceCurrency": "GBP"}]}
+]}</script></head></html>"""
+
+
+def resolver(host: str, port: int) -> list[str]:
+    try:
+        return [str(ipaddress.ip_address(host))]  # literals resolve to themselves, as getaddrinfo does
+    except ValueError:
+        pass
+    if host not in DNS:
+        raise OSError("no such host")
+    return DNS[host]
+
+
+class Net:
+    """An httpx.MockTransport that serves pages by (host header, path) and records what was requested."""
+
+    def __init__(self, pages: dict):
+        self.pages, self.requests = pages, []
+        self.transport = httpx.MockTransport(self.handle)
+
+    def handle(self, request: httpx.Request) -> httpx.Response:
+        self.requests.append(request)
+        page = self.pages[(request.headers["host"], request.url.path)]
+        return page(request) if callable(page) else page
+
+
+def html(body: str) -> httpx.Response:
+    return httpx.Response(200, headers={"content-type": "text/html; charset=utf-8"}, content=body.encode())
+
+
+def redirect(location: str) -> httpx.Response:
+    return httpx.Response(302, headers={"location": location})
+
+
+def test_open_graph_page():
+    net = Net({("www.shop.example", "/castle"): html(OG_PAGE)})
+    assert fetch_preview("https://www.shop.example/castle", net.transport, resolver) == {
+        "title": "Lego Castle & Knights", "image_url": "https://www.shop.example/img/castle.jpg",
+        "price_cents": 129999, "currency": "USD", "site_name": "Shop Example"}
+    # It connected to the checked address, with the real name in the Host header and TLS SNI.
+    (request,) = net.requests
+    assert request.url.host == PUBLIC
+    assert request.extensions["sni_hostname"] == "www.shop.example"
+    assert "Mozilla" in request.headers["user-agent"]
+
+
+def test_json_ld_price():
+    net = Net({("shop.example", "/teddy"): html(JSON_LD_PAGE)})
+    assert fetch_preview("https://shop.example/teddy", net.transport, resolver) == {
+        "title": "Teddy | Shop", "price_cents": 2450, "currency": "GBP", "site_name": "shop.example"}
+
+
+def test_title_fallback_and_ipv6():
+    net = Net({("other.example", "/"): html("<html><head><title>\n  Just a   title </title></head></html>")})
+    assert fetch_preview("http://other.example/", net.transport, resolver) == {
+        "title": "Just a title", "site_name": "other.example"}
+    assert net.requests[0].url.host == "2606:2800:220:1::1"
+
+
+def test_redirects_are_followed_and_rechecked():
+    net = Net({("shop.example", "/a"): redirect("https://www.shop.example/b"),
+               ("www.shop.example", "/b"): redirect("/c"),
+               ("www.shop.example", "/c"): html(OG_PAGE)})
+    assert fetch_preview("http://shop.example/a", net.transport, resolver)["title"] == "Lego Castle & Knights"
+    assert [str(r.url) for r in net.requests] == [f"http://{PUBLIC}/a", f"https://{PUBLIC}/b", f"https://{PUBLIC}/c"]
+
+
+def test_at_most_three_redirects():
+    net = Net({("shop.example", f"/{i}"): redirect(f"/{i + 1}") for i in range(4)}
+              | {("shop.example", "/4"): html(OG_PAGE)})
+    assert fetch_preview("https://shop.example/0", net.transport, resolver) == {"site_name": "shop.example"}
+    assert len(net.requests) == 4
+
+
+@pytest.mark.parametrize("url, site", [
+    ("http://127.0.0.1/", "127.0.0.1"),
+    ("http://10.0.0.5/admin", "10.0.0.5"),
+    ("http://169.254.169.254/latest/meta-data/", "169.254.169.254"),
+    ("http://[::1]:8000/", "::1"),
+    ("http://224.0.0.1/", "224.0.0.1"),
+    ("http://0.0.0.0/", "0.0.0.0"),
+    ("file:///etc/passwd", ""),
+    ("ftp://shop.example/x", "shop.example"),
+    ("http://user:pass@shop.example/", "shop.example"),
+    ("http://sneaky.example/", "sneaky.example"),   # public, but one of its addresses is private
+    ("http://mapped.example/", "mapped.example"),   # ::ffff:127.0.0.1
+    ("http://nowhere.example/", "nowhere.example"),
+    ("not a url", ""),
+])
+def test_refused(url, site):
+    net = Net({})
+    assert fetch_preview(url, net.transport, resolver) == {"site_name": site}
+    assert net.requests == []
+
+
+def test_redirect_to_a_private_address_is_refused():
+    net = Net({("shop.example", "/"): redirect("http://internal.example/secret"),
+               ("internal.example", "/secret"): html(OG_PAGE)})
+    assert fetch_preview("https://shop.example/", net.transport, resolver) == {"site_name": "shop.example"}
+    assert len(net.requests) == 1
+    net = Net({("shop.example", "/"): redirect("http://127.0.0.1:6379/")})
+    assert fetch_preview("https://shop.example/", net.transport, resolver) == {"site_name": "shop.example"}
+    assert len(net.requests) == 1
+
+
+def test_oversize_body_stops_at_1mb():
+    sent = []
+
+    def endless():
+        yield b"<html><head><title>Huge</title></head><body>"
+        while True:
+            sent.append(64 * 1024)
+            yield b"x" * (64 * 1024)
+
+    net = Net({("shop.example", "/"): lambda r: httpx.Response(200, headers={"content-type": "text/html"},
+                                                               content=endless())})
+    assert fetch_preview("https://shop.example/", net.transport, resolver) == {
+        "title": "Huge", "site_name": "shop.example"}
+    assert MAX_BYTES <= sum(sent) < MAX_BYTES + 2 * 64 * 1024
+
+
+def test_gzip_bomb_stops_at_1mb():
+    bomb = gzip.compress(b"<title>Bomb</title>" + b" " * (50 * MAX_BYTES))
+    net = Net({("shop.example", "/"): httpx.Response(
+        200, headers={"content-type": "text/html", "content-encoding": "gzip"}, stream=httpx.ByteStream(bomb))})
+    assert fetch_preview("https://shop.example/", net.transport, resolver) == {
+        "title": "Bomb", "site_name": "shop.example"}
+
+
+def test_timeout_and_errors_give_site_name_only():
+    def slow(request):
+        raise httpx.ReadTimeout("too slow", request=request)
+
+    net = Net({("www.shop.example", "/"): slow, ("shop.example", "/404"): httpx.Response(404),
+               ("shop.example", "/pdf"): httpx.Response(200, headers={"content-type": "application/pdf"},
+                                                        content=b"%PDF")})
+    assert fetch_preview("https://www.shop.example/", net.transport, resolver) == {"site_name": "shop.example"}
+    assert fetch_preview("https://shop.example/404", net.transport, resolver) == {"site_name": "shop.example"}
+    assert fetch_preview("https://shop.example/pdf", net.transport, resolver) == {"site_name": "shop.example"}
+
+
+def test_total_timeout_across_hops(monkeypatch):
+    clock = iter([0.0, 1.0, 6.0])  # start, first hop, second hop: past the 5 s budget
+    monkeypatch.setattr(preview, "time", SimpleNamespace(monotonic=lambda: next(clock)))
+    net = Net({("shop.example", "/a"): redirect("/b"), ("shop.example", "/b"): html(OG_PAGE)})
+    assert fetch_preview("https://shop.example/a", net.transport, resolver) == {"site_name": "shop.example"}
+    assert len(net.requests) == 1
+
+
+@pytest.mark.parametrize("value, cents", [
+    ("19.99", 1999), (19.99, 1999), (25, 2500), ("$1,299.00", 129900), ("1.299,00", 129900), ("12,50", 1250),
+    ("1,000", 100000), ("€ 7", 700), ("free", None), ("", None), (None, None), (True, None),
+    ("99999999999", None),
+])
+def test_price_to_cents(value, cents):
+    assert price_to_cents(value) == cents
+
+
+@pytest.fixture
+def network(app):
+    net = Net({("shop.example", "/"): html(OG_PAGE)})
+    app.state.preview_transport, app.state.preview_resolver = net.transport, resolver
+    return net
+
+
+def test_endpoint(client, headers, network):
+    r = client.post(f"{API}/items/preview", json={"url": "https://shop.example/"}, headers=headers("ann@example.com"))
+    assert r.status_code == 200, r.text
+    assert r.json()["price_cents"] == 129999
+    r = client.post(f"{API}/items/preview", json={"url": "http://10.0.0.5/"}, headers=headers("ann@example.com"))
+    assert r.json() == {"site_name": "10.0.0.5"}
+    assert client.post(f"{API}/items/preview", json={"url": "https://shop.example/"},
+                       headers={"Origin": "http://testserver"}).status_code == 401
+
+
+def test_rate_limit_is_per_user(client, headers, network):
+    def ask(email):
+        return client.post(f"{API}/items/preview", json={"url": "https://shop.example/"}, headers=headers(email))
+
+    assert all(ask("ann@example.com").status_code == 200 for _ in range(20))
+    r = ask("ann@example.com")
+    assert r.status_code == 429
+    assert r.json()["error"] == "rate_limited"
+    assert ask("bob@example.com").status_code == 200
