@@ -34,7 +34,7 @@ price_cents, custom, purchased, shipped, delivered, item_removed, item_edited}]}
 `POST /shopping-list` (custom gift), `PATCH /claims/{id}` with the cascade rules, `DELETE /claims/{id}` with the rules in
 §7. Only your own claims; others' → 404.
 **Validate:** `scripts/validate.sh` → PASS lines
-**Status:** ✅ 2026-12-01 (this commit)
+**Status:** ✅ 2026-12-01 (dff3357)
 
 ### Task 3: Dashboard and Ignore
 **Runs:** unattended
@@ -43,7 +43,7 @@ price_cents, custom, purchased, shipped, delivered, item_removed, item_edited}]}
 `visible_profiles` → rows `{profile_id, name, avatar_url, kind, families, ideas, status, ignored}` sorted ignored last,
 then by name; `done` = non-ignored rows with status `delivered`; `total` = non-ignored rows. `PUT /ignores/{profile_id}`.
 **Validate:** `scripts/validate.sh` → PASS lines
-**Status:** ❌
+**Status:** ✅ 2026-12-01 (this commit)
 
 ### Task 4: Tests
 **Runs:** unattended
