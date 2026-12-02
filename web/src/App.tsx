@@ -3,7 +3,9 @@ import { BrowserRouter, Link, Route, Routes, useLocation } from "react-router-do
 import { Card, ErrorState, Loading, NoFamily, SignedOut } from "./components/States";
 import { MeProvider, useMe } from "./me";
 import Dashboard from "./pages/Dashboard";
+import Editor from "./pages/Editor";
 import Join from "./pages/Join";
+import Wishlist from "./pages/Wishlist";
 
 function ComingSoon({ title }: { title: string }) {
   return (
@@ -47,9 +49,9 @@ export default function App() {
         <Gate>
           <Routes>
             <Route path="/" element={<Dashboard />} />
-            <Route path="/p/:id" element={<ComingSoon title="Wishlist" />} />
-            <Route path="/p/:id/edit" element={<ComingSoon title="Edit wishlist" />} />
-            <Route path="/me" element={<ComingSoon title="My wishlist" />} />
+            <Route path="/p/:id" element={<Wishlist />} />
+            <Route path="/p/:id/edit" element={<Editor />} />
+            <Route path="/me" element={<Editor />} />
             <Route path="/admin/*" element={<ComingSoon title="Admin" />} />
             <Route path="/join/:token" element={<Join />} />
             <Route path="*" element={<NotFound />} />

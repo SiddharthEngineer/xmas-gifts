@@ -55,7 +55,7 @@ wanted; Save creates or patches. Delete asks to confirm. Inline note editor ("Si
 **Files:** web/src/main.tsx (modify), web/src/styles.css (modify)
 **What:** wire `/p/:id`, `/p/:id/edit` and `/me`; styles for the grid, cards and sheet at 390 px and 1280 px.
 **Validate:** `scripts/validate.sh` → PASS lines
-**Status:** ❌
+**Status:** ✅ 2026-12-01 (this commit; routes live in `web/src/App.tsx`, plus page tests in `web/src/pages/Wishlist.test.tsx`)
 
 ## Validation
 - `scripts/validate.sh` passes.
