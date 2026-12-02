@@ -1,5 +1,5 @@
 # Plan: Wishlists 10/10: admin pages and a preprod demo seed
-**Status:** 🚧 In progress
+**Status:** ✅ Done 2026-12-02 (PR open)
 **Risk:** low (frontend on the reviewed admin API, plus a seed script)
 **Depends on:** wishlists-9-web-kids-season
 **Queue:** yes after wishlists-9-web-kids-season
