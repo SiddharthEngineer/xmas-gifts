@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useParams, useSearchParams } from "react-router-dom";
 import { api, ApiError, errorMessage, type OwnerItem, type Profile, type ProfileView } from "../api";
+import { AddKidDialog } from "../components/AddKidDialog";
 import { GiftCard } from "../components/GiftCard";
 import { ItemSheet } from "../components/ItemSheet";
+import { ListSwitcher } from "../components/ListSwitcher";
 import { SortableGrid } from "../components/SortableGrid";
 import { Card, ErrorState, Loading } from "../components/States";
 import { Toast, useToast } from "../components/Toast";
@@ -62,7 +64,7 @@ function NoteEditor({ profile, onSaved }: { profile: Profile; onSaved: (p: Profi
 export default function Editor() {
   const { me } = useMe();
   const params = useParams();
-  const navigate = useNavigate();
+  const [search, setSearch] = useSearchParams();
   const profileId = params.id !== undefined ? Number(params.id) : me?.profile?.id;
   const [data, setData] = useState<ProfileView<OwnerItem> | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -97,6 +99,13 @@ export default function Editor() {
   }, [load]);
 
   if (me === null) return null;
+  // `?addKid=1` (the "+ Add a kid" chip and switcher entry) opens the dialog over whichever list is showing.
+  const closeAddKid = () => {
+    const next = new URLSearchParams(search);
+    next.delete("addKid");
+    setSearch(next, { replace: true });
+  };
+  const addKid = search.get("addKid") === "1" && <AddKidDialog onClose={closeAddKid} />;
   if (profileId === undefined || Number.isNaN(profileId) || notFound) {
     return (
       <Card>
@@ -105,10 +114,18 @@ export default function Editor() {
         <Link className="button" to="/">
           Back to the dashboard
         </Link>
+        {addKid}
       </Card>
     );
   }
-  if (data === null) return error ? <ErrorState message={error} onRetry={load} /> : <Loading />;
+  if (data === null) {
+    return (
+      <>
+        {error ? <ErrorState message={error} onRetry={load} /> : <Loading />}
+        {addKid}
+      </>
+    );
+  }
 
   const { profile, items } = data;
   const setItems = (next: (items: OwnerItem[]) => OwnerItem[]) => setData((d) => d && { ...d, items: next(d.items) });
@@ -146,31 +163,12 @@ export default function Editor() {
     }
   }
 
-  const lists = [...(me.profile ? [{ id: me.profile.id, name: "Me", to: "/me" }] : []),
-    ...me.kids.map((k) => ({ id: k.id, name: k.name, to: `/p/${k.id}/edit` }))];
-
   return (
     <main className="page editor">
       <header className="wishlist-head">
         <div className="wishlist-title">
           <h1>{profile.kind === "kid" ? `${profile.name}'s wishlist` : "My wishlist"}</h1>
-          {lists.length > 1 && (
-            <label className="switcher">
-              <span className="muted">Editing:</span>{" "}
-              <select
-                className="select"
-                value={lists.find((l) => l.id === profile.id)?.to ?? ""}
-                onChange={(e) => navigate(e.target.value)}
-              >
-                {!lists.some((l) => l.id === profile.id) && <option value="">{profile.name}</option>}
-                {lists.map((l) => (
-                  <option key={l.id} value={l.to}>
-                    {l.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          )}
+          <ListSwitcher me={me} current={profile} />
         </div>
         <Link className="button" to={`/p/${profile.id}`}>
           View as giver
@@ -217,6 +215,7 @@ export default function Editor() {
         </div>
       )}
 
+      {addKid}
       <Toast message={toast} />
     </main>
   );

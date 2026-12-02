@@ -24,7 +24,7 @@ in one tap; and at the start of a new season every list asks which of last year'
 email was given, then go to `/p/:id/edit`; opened by `?addKid=1`. `ListSwitcher` at the top of the editor: "Editing: Me ▾"
 with Me and each kid, plus "+ Add a kid".
 **Validate:** `npm run --prefix web build` → exit 0
-**Status:** ❌
+**Status:** ✅ 2026-12-02 (this commit; the dialog opens over whichever list `?addKid=1` lands on)
 
 ### Task 2: Kid settings
 **Runs:** unattended
