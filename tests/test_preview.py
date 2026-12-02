@@ -5,6 +5,7 @@ import ipaddress
 import threading
 from types import SimpleNamespace
 
+import httpcore
 import httpx
 import pytest
 
@@ -262,3 +263,69 @@ def test_awkward_pages():
     assert fetch_preview("https://shop.example/blank", net.transport, resolver)["image_url"] == \
         "https://cdn.example/x.jpg"
     assert fetch_preview("https://shop.example/zero", net.transport, resolver)["price_cents"] == 2499
+
+
+@pytest.mark.parametrize("depth, found", [(1000, True), (3000, True), (5000, False)])
+def test_deep_json_ld_is_walked_without_recursion(depth, found):
+    # Deep enough to break a recursive walk; up to some depth json.loads still copes and the Product at the bottom is
+    # found, past it json.loads gives up. Either way the answer is a 200, never a crash.
+    product = '{"@type": "Product", "offers": {"price": "9.99", "priceCurrency": "USD"}}'
+    nested = '{"@graph": [' * depth + product + "]}" * depth
+    net = Net({("shop.example", "/"): html(f'<title>Deep</title><script type="application/ld+json">{nested}'
+                                           "</script>")})
+    price = {"price_cents": 999, "currency": "USD"} if found else {}
+    assert fetch_preview("https://shop.example/", net.transport, resolver) == {
+        "title": "Deep", **price, "site_name": "shop.example"}
+
+
+class TrickleBackend(httpcore.NetworkBackend):
+    """Fake sockets (no network) for a server that sends its response headers one byte per second, forever."""
+
+    def __init__(self, now: list[float]):
+        self.now, self.connects, self.reads = now, [], 0
+
+    def connect_tcp(self, host, port, timeout=None, local_address=None, socket_options=None):
+        self.connects.append((host, port, timeout))
+        backend = self
+
+        class Stream(httpcore.NetworkStream):
+            def write(self, buffer, timeout=None):
+                pass
+
+            def read(self, max_bytes, timeout=None):
+                assert timeout is not None and timeout <= 5.0
+                backend.reads += 1
+                backend.now[0] += 1.0
+                return b"HTTP/1.1 200 OK\r\n"[:1] if backend.reads == 1 else b"X"
+
+            def close(self):
+                pass
+
+            def start_tls(self, ssl_context, server_hostname=None, timeout=None):
+                return self
+
+        return Stream()
+
+
+def test_slow_headers_hit_the_total_timeout(monkeypatch):
+    now = [0.0]
+    monkeypatch.setattr(preview, "time", SimpleNamespace(monotonic=lambda: now[0]))
+    backend = TrickleBackend(now)
+    monkeypatch.setattr(preview, "NETWORK_BACKEND", backend)
+    assert fetch_preview("http://shop.example/", resolver=resolver) == {"site_name": "shop.example"}
+    # It connected to the checked address within the budget, and gave up once the 5 s were spent.
+    assert backend.connects == [(PUBLIC, 80, 5.0)]
+    assert backend.reads == 5
+    assert now[0] == 5.0
+
+
+def test_connect_after_the_deadline_is_refused(monkeypatch):
+    now = [0.0]
+    monkeypatch.setattr(preview, "time", SimpleNamespace(monotonic=lambda: now[0]))
+    backend = TrickleBackend(now)
+    monkeypatch.setattr(preview, "NETWORK_BACKEND", backend)
+    transport = preview._deadline_transport(5.0)
+    now[0] = 5.0
+    with pytest.raises(httpx.ConnectTimeout):
+        httpx.Client(transport=transport).get(f"http://{PUBLIC}/")
+    assert backend.connects == []

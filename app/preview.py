@@ -20,6 +20,7 @@ from html.parser import HTMLParser
 from typing import Annotated
 from urllib.parse import urljoin, urlsplit
 
+import httpcore
 import httpx
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, StringConstraints
@@ -45,6 +46,68 @@ Resolver = Callable[[str, int], list[str]]
 _dns_pool = ThreadPoolExecutor(max_workers=8, thread_name_prefix="preview-dns")
 # IPv6 prefixes that carry an IPv4 address inside (NAT64), which a gateway would forward into the IPv4 network.
 _NAT64 = (ipaddress.ip_network("64:ff9b::/96"), ipaddress.ip_network("64:ff9b:1::/48"))
+
+
+# The real sockets; tests swap in a fake one.
+NETWORK_BACKEND: httpcore.NetworkBackend = httpcore.SyncBackend()
+
+
+def _clamp(timeout: float | None, deadline: float, timeout_error: type[Exception]) -> float:
+    """The smaller of an operation's own timeout and what is left of the preview's total budget."""
+    left = deadline - time.monotonic()
+    if left <= 0:
+        raise timeout_error("preview deadline passed")
+    return left if timeout is None else min(timeout, left)
+
+
+class _DeadlineStream(httpcore.NetworkStream):
+    """A socket whose every read, write and TLS handshake ends at the deadline, so a server that trickles its headers
+    (or anything else) can't stretch the request past the total timeout; httpx's own timeouts are per operation."""
+
+    def __init__(self, stream: httpcore.NetworkStream, deadline: float):
+        self._stream, self._deadline = stream, deadline
+
+    def read(self, max_bytes: int, timeout: float | None = None) -> bytes:
+        return self._stream.read(max_bytes, _clamp(timeout, self._deadline, httpcore.ReadTimeout))
+
+    def write(self, buffer: bytes, timeout: float | None = None) -> None:
+        self._stream.write(buffer, _clamp(timeout, self._deadline, httpcore.WriteTimeout))
+
+    def close(self) -> None:
+        self._stream.close()
+
+    def start_tls(self, ssl_context, server_hostname=None, timeout=None) -> httpcore.NetworkStream:
+        tls = self._stream.start_tls(ssl_context, server_hostname,
+                                     _clamp(timeout, self._deadline, httpcore.ConnectTimeout))
+        return _DeadlineStream(tls, self._deadline)
+
+    def get_extra_info(self, info: str):
+        return self._stream.get_extra_info(info)
+
+
+class _DeadlineBackend(httpcore.NetworkBackend):
+    def __init__(self, backend: httpcore.NetworkBackend, deadline: float):
+        self._backend, self._deadline = backend, deadline
+
+    def connect_tcp(self, host, port, timeout=None, local_address=None, socket_options=None):
+        stream = self._backend.connect_tcp(host, port, _clamp(timeout, self._deadline, httpcore.ConnectTimeout),
+                                           local_address, socket_options)
+        return _DeadlineStream(stream, self._deadline)
+
+    def connect_unix_socket(self, *args, **kwargs):
+        raise httpcore.ConnectError("no unix sockets")
+
+    def sleep(self, seconds: float) -> None:
+        self._backend.sleep(seconds)
+
+
+def _deadline_transport(deadline: float) -> httpx.HTTPTransport:
+    """httpx's own transport, on sockets bounded by the deadline (the pool is swapped for one with our backend;
+    httpx is pinned, and the tests run through this)."""
+    transport = httpx.HTTPTransport(trust_env=False)
+    transport._pool = httpcore.ConnectionPool(ssl_context=httpx.create_ssl_context(),
+                                              network_backend=_DeadlineBackend(NETWORK_BACKEND, deadline))
+    return transport
 
 
 class PreviewError(Exception):
@@ -142,6 +205,7 @@ def fetch(url: str, transport: httpx.BaseTransport | None = None, resolver: Reso
         raise PreviewError("bad URL") from e
     headers = {"User-Agent": USER_AGENT, "Accept": "text/html,application/xhtml+xml;q=0.9,*/*;q=0.5",
                "Accept-Encoding": "gzip, deflate", "Accept-Language": "en-US,en;q=0.8"}
+    transport = transport or _deadline_transport(deadline)
     with httpx.Client(transport=transport, follow_redirects=False, trust_env=False) as client:
         for _hop in range(MAX_REDIRECTS + 1):
             address = checked_address(target, resolver, deadline)
@@ -233,18 +297,19 @@ def price_to_cents(value) -> int | None:
     return cents if 0 <= cents <= MAX_PRICE_CENTS else None
 
 
-def _products(node):
-    """Every JSON-LD object whose @type is (or includes) Product, wherever it sits (lists, @graph)."""
-    if isinstance(node, list):
-        for n in node:
-            yield from _products(n)
-    elif isinstance(node, dict):
-        kind = node.get("@type")
-        if kind == "Product" or (isinstance(kind, list) and "Product" in kind):
-            yield node
-        for key in ("@graph", "mainEntity", "itemListElement"):
-            if key in node:
-                yield from _products(node[key])
+def _products(root):
+    """Every JSON-LD object whose @type is (or includes) Product, wherever it sits (lists, @graph), in document
+    order. Walks with a stack, not recursion, so however deep a page nests its JSON it can't overflow."""
+    stack = [root]
+    while stack:
+        node = stack.pop()
+        if isinstance(node, list):
+            stack.extend(reversed(node))
+        elif isinstance(node, dict):
+            kind = node.get("@type")
+            if kind == "Product" or (isinstance(kind, list) and "Product" in kind):
+                yield node
+            stack.extend(node[key] for key in ("itemListElement", "mainEntity", "@graph") if key in node)
 
 
 def _json_ld_price(scripts: list[str]) -> tuple[int | None, str | None]:
