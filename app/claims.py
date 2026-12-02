@@ -2,8 +2,8 @@
 
 Everything here answers only to the giver: an owner never receives a response that mentions a claim on their own list.
 One open claim per item is enforced twice: the claim transaction re-checks for an open claim after locking the item row
-(`FOR UPDATE` on Postgres; sqlite serialises writers), and the partial unique index `uq_claims_open_item` turns any race
-that slips through into the same 409.
+(`FOR UPDATE` on Postgres; a no-op write takes sqlite's write lock), and the partial unique index `uq_claims_open_item`
+turns any race that slips through into the same 409.
 """
 
 from typing import Annotated
@@ -24,6 +24,7 @@ router = APIRouter(prefix="/wishlists/api")
 
 ALREADY_CLAIMED = {"error": "already_claimed", "message": "Someone has already claimed this."}
 OWN_LIST = {"error": "own_list", "message": "You can't claim things on your own list."}
+NOT_CLAIMED = {"error": "not_found", "message": "You haven't claimed this."}
 PURCHASED = {"error": "purchased", "message": "You've already bought this; untick Purchased first."}
 
 
@@ -32,6 +33,10 @@ def _viewable_item(conn: Connection, user: User, item_id: int, season: int, lock
     query = sa.select(items).where(items.c.id == item_id, items.c.status == "active", items.c.season == season)
     if lock and conn.dialect.name == "postgresql":
         query = query.with_for_update()
+    elif lock:
+        # sqlite's deferred BEGIN lets two readers race to upgrade (SQLITE_BUSY, a 500); a no-op write takes the
+        # write lock first, so the second claim waits and then sees the first.
+        conn.execute(items.update().where(items.c.id == item_id).values(id=items.c.id))
     row = conn.execute(query).mappings().first()
     if row is None or not can_view(conn, user.id, row["profile_id"]):
         raise HTTPException(404, detail=ITEM_NOT_FOUND)
@@ -75,7 +80,7 @@ def unclaim_item(item_id: int, request: Request, user: User = Depends(current_us
         row = _viewable_item(conn, user, item_id, season)
         mine = _open_claim(conn, item_id)
         if mine is None or mine["giver_id"] != user.id:
-            raise HTTPException(404, detail={"error": "not_found", "message": "You haven't claimed this."})
+            raise HTTPException(404, detail=NOT_CLAIMED)
         if mine["purchased_at"] is not None:
             raise HTTPException(409, detail=PURCHASED)
         conn.execute(claims.delete().where(claims.c.id == mine["id"]))
@@ -109,8 +114,8 @@ def _is_custom(row) -> bool:
 
 
 def _item_removed(row) -> bool:
-    """Not a custom gift and its item is gone from the list (deleted, or no longer active)."""
-    return not _is_custom(row) and row["item_status"] != "active"
+    """Not a custom gift, and its item was deleted (soft, or gone altogether)."""
+    return not _is_custom(row) and row["item_status"] in (None, "deleted")
 
 
 def claim_json(row) -> dict:

@@ -1,7 +1,11 @@
+from concurrent.futures import ThreadPoolExecutor
+
 import pytest
 import sqlalchemy as sa
+from fastapi import Request
 from fastapi.testclient import TestClient
 
+from app import auth
 from app import claims as claims_api
 from app.claims import cascade
 from app.db import claims, families, items, memberships, users
@@ -112,6 +116,33 @@ def test_racing_claim_hits_the_unique_index(client, headers, ann_and_bob, monkey
     r = claim(client, headers, item)
     assert (r.status_code, r.json()["error"]) == (409, "already_claimed")
     assert len(lines(client, headers)) == 1
+
+
+class _Req:
+    """Just enough of a Request for optional_user."""
+
+    def __init__(self, app, headers):
+        self.app, self.headers = app, headers
+        self.state = type("State", (), {})()
+
+
+def test_simultaneous_claims_give_one_201_and_409s(client, headers, ann_and_bob, app):
+    _, item = ann_and_bob
+    givers = [f"g{n}@example.com" for n in range(6)]
+    for email in givers:
+        sign_in(client, headers, email)
+    family_of(app, ANN, *givers, name="Crowd")
+    # Resolve the givers up front: this test is about the claim transaction, not the sign-in upsert.
+    signed_in = {email: auth.optional_user(_Req(app, headers(email))) for email in givers}
+
+    def known_user(request: Request):
+        return signed_in[request.headers["X-Auth-Request-Email"]]
+
+    app.dependency_overrides[auth.optional_user] = known_user
+    with ThreadPoolExecutor(len(givers)) as pool:
+        results = list(pool.map(lambda email: claim(client, headers, item, email), givers))
+    assert sorted(r.status_code for r in results) == [201] + [409] * (len(givers) - 1)
+    assert {r.json()["error"] for r in results if r.status_code == 409} == {"already_claimed"}
 
 
 def test_own_list_is_409(client, headers, ann_and_bob):

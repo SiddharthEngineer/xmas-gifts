@@ -66,7 +66,9 @@ def test_rows_dedupe_kids_and_no_own_profile(client, headers, world):
 def test_status_follows_my_own_claims(client, headers, world):
     first = add_item(client, headers, world[ANN])
     second = add_item(client, headers, world[ANN])
-    status = lambda email=BOB: {p["profile_id"]: p["status"] for p in dashboard(client, headers, email)["people"]}  # noqa: E731
+    def status(email=BOB):
+        return {p["profile_id"]: p["status"] for p in dashboard(client, headers, email)["people"]}
+
     one = claim(client, headers, first).json()["claim_id"]
     assert status()[world[ANN]] == "claimed"
     tick(client, headers, one, delivered=True)

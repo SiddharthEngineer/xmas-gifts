@@ -10,6 +10,7 @@ from collections.abc import Iterable, Mapping
 import sqlalchemy as sa
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel
+from sqlalchemy.exc import IntegrityError
 
 from .auth import User, current_user
 from .db import claims, families, ignores, items, profiles
@@ -19,15 +20,15 @@ from .visibility import require_view, visible_profiles
 router = APIRouter(prefix="/wishlists/api")
 
 
-def status_for(claims: Iterable[Mapping]) -> str:
+def status_for(rows: Iterable[Mapping]) -> str:
     """One giver's status for one recipient over their open claims this season (§7). Shipped implies purchased (the
     shopping list cascades), so only purchased_at and delivered_at matter."""
-    claims = list(claims)
-    if not claims:
+    rows = list(rows)
+    if not rows:
         return "not_started"
-    if any(c["purchased_at"] is None for c in claims):
+    if any(c["purchased_at"] is None for c in rows):
         return "claimed"
-    if any(c["delivered_at"] is None for c in claims):
+    if any(c["delivered_at"] is None for c in rows):
         return "purchased"
     return "delivered"
 
@@ -75,12 +76,16 @@ def dashboard(request: Request, user: User = Depends(current_user)) -> dict:
 @router.put("/ignores/{profile_id}")
 def set_ignore(profile_id: int, body: IgnoreIn, request: Request, user: User = Depends(current_user)) -> dict:
     season = current_season(settings=request.app.state.settings)
-    with request.app.state.engine.begin() as conn:
-        require_view(conn, user.id, profile_id)
-        key = (ignores.c.giver_id == user.id, ignores.c.recipient_profile_id == profile_id, ignores.c.season == season)
-        exists = conn.execute(sa.select(ignores.c.giver_id).where(*key)).first() is not None
-        if body.ignored and not exists:
-            conn.execute(ignores.insert().values(giver_id=user.id, recipient_profile_id=profile_id, season=season))
-        elif not body.ignored and exists:
-            conn.execute(ignores.delete().where(*key))
+    try:
+        with request.app.state.engine.begin() as conn:
+            require_view(conn, user.id, profile_id)
+            key = (ignores.c.giver_id == user.id, ignores.c.recipient_profile_id == profile_id,
+                   ignores.c.season == season)
+            exists = conn.execute(sa.select(ignores.c.giver_id).where(*key)).first() is not None
+            if body.ignored and not exists:
+                conn.execute(ignores.insert().values(giver_id=user.id, recipient_profile_id=profile_id, season=season))
+            elif not body.ignored and exists:
+                conn.execute(ignores.delete().where(*key))
+    except IntegrityError:
+        pass  # a concurrent identical request (a double click) inserted the row first; the result is the same
     return {"ignored": body.ignored}
