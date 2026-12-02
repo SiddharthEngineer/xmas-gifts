@@ -1,5 +1,5 @@
 # Plan: Wishlists 5/10: season rollover with keep/remove review, SSRF-safe link preview
-**Status:** ❌ Not started
+**Status:** 🟡 In progress
 **Risk:** review (the preview fetches arbitrary URLs from the server)
 **Depends on:** wishlists-4-claims
 **Queue:** yes after wishlists-4-claims
@@ -27,7 +27,7 @@ nothing else); call it when an editor reads `/profiles/{id}?view=owner`. `GET /p
 kept items move to the current season as `active` at the end in their old order, removed → `deleted`, then
 `reviewed_season = season`. The giver view and dashboard ideas count ignore `pending_review` items.
 **Validate:** `scripts/validate.sh` → PASS lines
-**Status:** ❌
+**Status:** ✅ 2026-12-01 (this commit)
 
 ### Task 2: Link preview
 **Runs:** unattended
