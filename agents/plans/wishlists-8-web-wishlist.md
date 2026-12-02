@@ -28,7 +28,7 @@ Visit store; giver mode adds Claim / "Claimed" (dimmed) / "Claimed by you" + Unc
 **never** renders claim fields. Tests: giver states; owner mode renders no "Claimed" text even if the item object carries
 claim fields.
 **Validate:** `npm run --prefix web test` → passes
-**Status:** ❌
+**Status:** ✅ 2026-12-01 (this commit)
 
 ### Task 2: Wishlist page (giver view)
 **Runs:** unattended
