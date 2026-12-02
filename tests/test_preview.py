@@ -2,6 +2,7 @@
 
 import gzip
 import ipaddress
+import threading
 from types import SimpleNamespace
 
 import httpx
@@ -171,9 +172,14 @@ def test_timeout_and_errors_give_site_name_only():
 
 
 def test_total_timeout_across_hops(monkeypatch):
-    clock = iter([0.0, 1.0, 6.0])  # start, first hop, second hop: past the 5 s budget
-    monkeypatch.setattr(preview, "time", SimpleNamespace(monotonic=lambda: next(clock)))
-    net = Net({("shop.example", "/a"): redirect("/b"), ("shop.example", "/b"): html(OG_PAGE)})
+    now = [0.0]
+    monkeypatch.setattr(preview, "time", SimpleNamespace(monotonic=lambda: now[0]))
+
+    def slow_redirect(request):
+        now[0] += 6.0  # the first hop used up the whole 5 s budget
+        return redirect("/b")
+
+    net = Net({("shop.example", "/a"): slow_redirect, ("shop.example", "/b"): html(OG_PAGE)})
     assert fetch_preview("https://shop.example/a", net.transport, resolver) == {"site_name": "shop.example"}
     assert len(net.requests) == 1
 
@@ -213,3 +219,46 @@ def test_rate_limit_is_per_user(client, headers, network):
     assert r.status_code == 429
     assert r.json()["error"] == "rate_limited"
     assert ask("bob@example.com").status_code == 200
+
+
+@pytest.mark.parametrize("address", ["64:ff9b::a00:5", "64:ff9b::a9fe:a9fe", "2002:a00:5::1", "2001:0::1"])
+def test_tunnelled_ipv4_addresses_are_refused(address):
+    net = Net({})
+    assert fetch_preview("http://tunnel.example/", net.transport, lambda h, p: [address]) == {
+        "site_name": "tunnel.example"}
+    assert net.requests == []
+
+
+def test_dns_lookup_counts_against_the_deadline(monkeypatch):
+    monkeypatch.setattr(preview, "TIMEOUT_S", 0.2)
+    release = threading.Event()
+
+    def stuck(host, port):
+        release.wait(5)
+        return [PUBLIC]
+
+    try:
+        assert fetch_preview("https://shop.example/", Net({}).transport, stuck) == {"site_name": "shop.example"}
+    finally:
+        release.set()
+
+
+def test_awkward_pages():
+    deep = "[" * 100_000 + "]" * 100_000
+    pages = {
+        ("shop.example", "/deep"): html(f'<title>Deep</title><script type="application/ld+json">{deep}</script>'),
+        ("shop.example", "/latin1"): httpx.Response(200, headers={"content-type": "text/html"}, content=(
+            '<meta charset="windows-1252"><title>Café Crème</title>').encode("cp1252")),
+        ("shop.example", "/blank"): html('<meta property="og:image" content=""><meta property="og:image" '
+                                         'content="https://cdn.example/x.jpg"><meta property="og:title" content="T">'),
+        ("shop.example", "/zero"): html('<title>Z</title><meta property="product:price:amount" content="0">'
+                                        '<script type="application/ld+json">{"@type": "Product", "offers": '
+                                        '{"@type": "AggregateOffer", "price": null, "lowPrice": "24.99"}}</script>'),
+    }
+    net = Net(pages)
+    assert fetch_preview("https://shop.example/deep", net.transport, resolver) == {
+        "title": "Deep", "site_name": "shop.example"}
+    assert fetch_preview("https://shop.example/latin1", net.transport, resolver)["title"] == "Café Crème"
+    assert fetch_preview("https://shop.example/blank", net.transport, resolver)["image_url"] == \
+        "https://cdn.example/x.jpg"
+    assert fetch_preview("https://shop.example/zero", net.transport, resolver)["price_cents"] == 2499

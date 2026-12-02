@@ -26,11 +26,14 @@ def current_season(today: date | None = None, settings: Settings | None = None) 
 def rollover(conn: Connection, profile_id: int, season: int) -> None:
     """Lazy rollover (§8), run when an editor reads the profile: items still `active` in an older season wait for the
     editor's keep/remove review as `pending_review`, and open claims from older seasons close. Sets nothing else;
-    the review sets `reviewed_season`. Idempotent, so running it on every read is harmless."""
+    the review sets `reviewed_season`. Idempotent; it only writes when something is left over, so ordinary reads
+    don't take the write lock."""
     reviewed = conn.execute(sa.select(profiles.c.reviewed_season).where(profiles.c.id == profile_id)).scalar()
     if reviewed is not None and reviewed >= season:
         return
-    conn.execute(items.update().where(items.c.profile_id == profile_id, items.c.season < season,
-                                      items.c.status == "active").values(status="pending_review"))
-    conn.execute(claims.update().where(claims.c.recipient_profile_id == profile_id, claims.c.season < season,
-                                       claims.c.closed.is_(False)).values(closed=True))
+    old_items = (items.c.profile_id == profile_id, items.c.season < season, items.c.status == "active")
+    old_claims = (claims.c.recipient_profile_id == profile_id, claims.c.season < season, claims.c.closed.is_(False))
+    if conn.execute(sa.select(items.c.id).where(*old_items).limit(1)).first() is not None:
+        conn.execute(items.update().where(*old_items).values(status="pending_review"))
+    if conn.execute(sa.select(claims.c.id).where(*old_claims).limit(1)).first() is not None:
+        conn.execute(claims.update().where(*old_claims).values(closed=True))

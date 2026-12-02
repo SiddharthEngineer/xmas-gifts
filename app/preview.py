@@ -13,6 +13,8 @@ import socket
 import time
 import zlib
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import TimeoutError as FutureTimeout
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from html.parser import HTMLParser
 from typing import Annotated
@@ -38,6 +40,11 @@ USER_AGENT = ("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like G
 REDIRECTS = {301, 302, 303, 307, 308}
 
 Resolver = Callable[[str, int], list[str]]
+# getaddrinfo has no timeout of its own: lookups run here so a slow DNS server costs the request its deadline, not
+# a worker thread. A stuck lookup holds one of these threads until the system resolver gives up.
+_dns_pool = ThreadPoolExecutor(max_workers=8, thread_name_prefix="preview-dns")
+# IPv6 prefixes that carry an IPv4 address inside (NAT64), which a gateway would forward into the IPv4 network.
+_NAT64 = (ipaddress.ip_network("64:ff9b::/96"), ipaddress.ip_network("64:ff9b:1::/48"))
 
 
 class PreviewError(Exception):
@@ -66,18 +73,24 @@ def is_public(address: str) -> bool:
         ip = ipaddress.ip_address(address)
     except ValueError:
         return False
-    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
-        ip = ip.ipv4_mapped  # ::ffff:127.0.0.1 is loopback, whatever the Python version thinks
+    if isinstance(ip, ipaddress.IPv6Address):
+        if any(ip in net for net in _NAT64) or ip.sixtofour is not None or ip.teredo is not None:
+            return False  # tunnels to an embedded IPv4 address; no shop needs one
+        if ip.ipv4_mapped is not None:
+            ip = ip.ipv4_mapped  # ::ffff:127.0.0.1 is loopback, whatever the Python version thinks
     return ip.is_global and not (ip.is_multicast or ip.is_reserved or ip.is_loopback or ip.is_link_local
                                  or ip.is_private or ip.is_unspecified)
 
 
-def checked_address(url: httpx.URL, resolver: Resolver) -> str:
+def checked_address(url: httpx.URL, resolver: Resolver, deadline: float) -> str:
     """The address to connect to for this URL, if every address its host resolves to is public."""
     if url.scheme not in ("http", "https") or not url.host or url.userinfo:
         raise PreviewError("not a plain http(s) URL")
+    lookup = _dns_pool.submit(resolver, url.host, url.port or (443 if url.scheme == "https" else 80))
     try:
-        addresses = resolver(url.host, url.port or (443 if url.scheme == "https" else 80))
+        addresses = lookup.result(timeout=max(deadline - time.monotonic(), 0))
+    except FutureTimeout as e:
+        raise PreviewError("DNS timed out") from e
     except (OSError, UnicodeError) as e:
         raise PreviewError("does not resolve") from e
     if not addresses or not all(is_public(a) for a in addresses):
@@ -112,6 +125,12 @@ def _read_capped(response: httpx.Response, deadline: float) -> bytes:
     return bytes(body)
 
 
+def _meta_charset(body: bytes) -> str | None:
+    """The `<meta charset>` (or http-equiv) near the top of the page, for servers that don't send one."""
+    found = re.search(rb"""<meta[^>]+charset\s*=\s*["']?([A-Za-z0-9_.:-]+)""", body[:4096], re.IGNORECASE)
+    return found.group(1).decode("ascii") if found else None
+
+
 def fetch(url: str, transport: httpx.BaseTransport | None = None, resolver: Resolver | None = None) -> tuple[str, str]:
     """GET the page behind `url` following up to MAX_REDIRECTS redirects, each hop address-checked. Returns
     (final URL, decoded HTML)."""
@@ -125,7 +144,7 @@ def fetch(url: str, transport: httpx.BaseTransport | None = None, resolver: Reso
                "Accept-Encoding": "gzip, deflate", "Accept-Language": "en-US,en;q=0.8"}
     with httpx.Client(transport=transport, follow_redirects=False, trust_env=False) as client:
         for _hop in range(MAX_REDIRECTS + 1):
-            address = checked_address(target, resolver)
+            address = checked_address(target, resolver, deadline)
             remaining = deadline - time.monotonic()
             if remaining <= 0:
                 raise PreviewError("timed out")
@@ -145,7 +164,7 @@ def fetch(url: str, transport: httpx.BaseTransport | None = None, resolver: Reso
                     if "html" not in content_type:
                         raise PreviewError("not HTML")
                     body = _read_capped(response, deadline)
-                    charset = response.charset_encoding or "utf-8"
+                    charset = response.charset_encoding or _meta_charset(body) or "utf-8"
                 finally:
                     response.close()
             except (httpx.HTTPError, httpx.InvalidURL) as e:
@@ -173,7 +192,8 @@ class _PageParser(HTMLParser):
         if tag == "meta":
             key = (a.get("property") or a.get("name") or "").strip().lower()
             if key and "content" in a:
-                self.meta.setdefault(key, a["content"].strip())
+                if a["content"].strip():
+                    self.meta.setdefault(key, a["content"].strip())
         elif tag == "title" and not self.title and self._in is None:
             self._in, self._buffer = "title", []
         elif tag == "script" and a.get("type", "").strip().lower() == "application/ld+json":
@@ -231,15 +251,16 @@ def _json_ld_price(scripts: list[str]) -> tuple[int | None, str | None]:
     for text in scripts:
         try:
             data = json.loads(text)
-        except ValueError:
+        except (ValueError, RecursionError):
             continue
         for product in _products(data):
             offers = product.get("offers")
             for offer in offers if isinstance(offers, list) else [offers]:
                 if not isinstance(offer, dict):
                     continue
-                cents = price_to_cents(offer.get("price", offer.get("lowPrice")))
-                if cents is not None:
+                price = offer.get("price")
+                cents = price_to_cents(offer.get("lowPrice") if price in (None, "") else price)
+                if cents:  # 0 usually means "no price", not "free"
                     return cents, offer.get("priceCurrency")
     return None, None
 
@@ -264,7 +285,7 @@ def parse_page(html: str, base_url: str) -> dict:
             out["image_url"] = image
     cents = price_to_cents(meta.get("product:price:amount") or meta.get("og:price:amount"))
     currency = meta.get("product:price:currency") or meta.get("og:price:currency")
-    if cents is None:
+    if not cents:  # 0 usually means "no price", not "free"
         cents, currency = _json_ld_price(parser.json_ld)
     if cents is not None:
         out["price_cents"] = cents
