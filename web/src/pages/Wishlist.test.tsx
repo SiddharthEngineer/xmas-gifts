@@ -110,6 +110,15 @@ describe("wishlist page", () => {
     visit("/p/99");
     await screen.findByRole("heading", { name: "List not found" });
   });
+
+  it("puts Return to Dashboard before the heading", async () => {
+    serve((_m, path) => (path === "/profiles/3" ? [200, CAT] : undefined));
+    visit("/p/3");
+    const heading = await screen.findByRole("heading", { level: 1, name: "Cat" });
+    const back = screen.getByRole("link", { name: "← Return to Dashboard" });
+    expect(back.getAttribute("href")).toBe("/wishlists");
+    expect(back.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
 });
 
 describe("editor", () => {
@@ -130,6 +139,14 @@ describe("editor", () => {
     // The profile itself only ever in the owner view; /review (§8) lists owner items too.
     expect(calls.some((c) => /^GET \/profiles\/1(\?|$)/.test(c) && !c.includes("view=owner"))).toBe(false);
     expect(calls).toContain("GET /profiles/1/review");
+  });
+
+  it("starts with the back link and has no giver preview", async () => {
+    serve((_m, path) => (path === "/profiles/1?view=owner" ? [200, MINE] : undefined));
+    visit("/me");
+    await screen.findByRole("heading", { name: "My wishlist" });
+    expect(screen.getByRole("link", { name: "← Return to Dashboard" }).getAttribute("href")).toBe("/wishlists");
+    expect(screen.queryByText(/view as giver/i)).toBeNull();
   });
 
   it("adds a gift through the sheet and deletes one after confirming", async () => {

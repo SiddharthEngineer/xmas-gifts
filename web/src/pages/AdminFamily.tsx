@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { Link, useParams } from "react-router-dom";
 import { api, errorMessage, type AddMembersResult, type AdminFamily as Family, type AdminMember } from "../api";
 import { ErrorState, Loading } from "../components/States";
+import BackToDashboard from "../components/BackToDashboard";
 
 type Confirm =
   | { kind: "archive" }
@@ -122,6 +123,7 @@ export default function AdminFamily() {
 
   return (
     <main className="page admin">
+      <BackToDashboard />
       <header className="section-head">
         <h1>
           {family.name} {archived && <span className="tag">archived</span>}

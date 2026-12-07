@@ -201,6 +201,21 @@ h3 {
   margin: 0;
 }
 
+.back-link {
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  min-height: var(--tap);
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.back-link:hover,
+.back-link:focus-visible {
+  text-decoration: underline;
+}
+
 .section-head {
   display: flex;
   flex-wrap: wrap;

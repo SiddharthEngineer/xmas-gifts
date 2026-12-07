@@ -187,6 +187,8 @@ All JSON under `/wishlists/api`. Errors: `{"error": "<code>", "message": "<human
 Every page loads the site header: `<script src="/shared/site-header.js" defer></script>` and
 `<ef-site-header active="wishlists"></ef-site-header>` at the top (engineerfamily adds the tab). Mobile-first; check
 390 px and 1280 px.
+Every page but the dashboard starts with a "← Return to Dashboard" link at the top left, above its heading (one shared
+component). The editor has no giver preview: you can't claim on your own list, so a giver's view of it adds nothing.
 
 1. **Dashboard `/`**: "Christmas {season}" header with "{done} of {total} done"; **My wishlists** bar (chips: "Me" and
    each kid, each linking to its editor; "+ Add a kid"); **people table** (Name with avatar, family tags and a "kid" tag;

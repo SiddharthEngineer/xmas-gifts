@@ -1,5 +1,5 @@
 # Plan: "← Return to Dashboard" on every inner page; drop "View as giver"
-**Status:** ❌ Not started
+**Status:** ✅ Done 2026-12-07 (human test steps on preprod pending)
 **Risk:** review (UI change on every page but the dashboard)
 **Queue:** yes
 
@@ -37,7 +37,7 @@ quiet text link in the accent colour (no pill), with a 44 px tall tap area and n
 the `Dashboard` chip from `AdminFamilies.tsx` and the `View as giver` link from `Editor.tsx`. Leave the error states'
 "Back to the dashboard" buttons alone.
 **Validate:** `scripts/validate.sh` → PASS.
-**Status:** ❌
+**Status:** ✅ 2026-12-07, this commit
 
 ### Task 2: tests
 **Runs:** unattended
@@ -46,7 +46,7 @@ the `Dashboard` chip from `AdminFamilies.tsx` and the `View as giver` link from 
 the `h1` in document order. A component test checks the link's text and target. If an editor test exists or is cheap to
 add next to these, assert that "View as giver" is gone; otherwise state that in the PR.
 **Validate:** `cd web && npm test` → the new tests pass; `scripts/validate.sh` → PASS.
-**Status:** ❌
+**Status:** ✅ 2026-12-07, this commit
 
 ### Task 3: docs
 **Runs:** unattended
@@ -54,7 +54,7 @@ add next to these, assert that "View as giver" is gone; otherwise state that in 
 **What:** In design.md §11, say that every page but the dashboard starts with "← Return to Dashboard" at the top
 left, and drop any mention of a giver preview from the editor. Set this plan's ROADMAP row.
 **Validate:** `scripts/validate.sh` → PASS.
-**Status:** ❌
+**Status:** ✅ 2026-12-07, this commit
 
 ## Validation
 - `scripts/validate.sh` passes.

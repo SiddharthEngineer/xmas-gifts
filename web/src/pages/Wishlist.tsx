@@ -5,6 +5,7 @@ import { GiftCard } from "../components/GiftCard";
 import { Avatar } from "../components/PeopleTable";
 import { Card, ErrorState, Loading } from "../components/States";
 import { Toast, useToast } from "../components/Toast";
+import BackToDashboard from "../components/BackToDashboard";
 
 export type SortKey = "most_wanted" | "price" | "newest";
 
@@ -114,6 +115,7 @@ export default function Wishlist() {
 
   return (
     <main className="page wishlist">
+      <BackToDashboard />
       <header className="wishlist-head">
         <Avatar name={profile.name} url={profile.avatar_url} />
         <div className="wishlist-title">

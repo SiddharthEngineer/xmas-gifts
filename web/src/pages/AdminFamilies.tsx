@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, errorMessage, type AdminFamily, type AdminFamilySummary } from "../api";
 import { ErrorState, Loading } from "../components/States";
+import BackToDashboard from "../components/BackToDashboard";
 
 /** §11 item 4: /admin, the families list and New family. */
 export default function AdminFamilies() {
@@ -43,14 +44,12 @@ export default function AdminFamilies() {
 
   return (
     <main className="page admin">
+      <BackToDashboard />
       <header className="section-head">
         <h1>Families</h1>
         <nav className="chips">
           <Link className="chip" to="/admin/overview">
             Overview
-          </Link>
-          <Link className="chip" to="/">
-            Dashboard
           </Link>
         </nav>
       </header>
