@@ -1,5 +1,5 @@
 # Plan: Keyboard reorder that moves the right way when the page is scrolled
-**Status:** 📝 Ready
+**Status:** ✅ Done 2026-12-07
 **Risk:** review (changes drag-and-drop behaviour)
 **Queue:** yes
 
@@ -27,7 +27,7 @@ collision rect on the 2nd item. Then adjust the getter, for example by adding th
 `sortableKeyboardCoordinates`, or by centring the target on the current `collisionRect` delta. Keep list order and the
 announcements as they are.
 **Validate:** `npm --prefix web test -- SortableGrid` → passes. `scripts/validate.sh` → PASS.
-**Status:** ⬜
+**Status:** ✅ 2026-12-07 (this commit)
 
 ## Validation
 - `scripts/validate.sh` passes.
@@ -40,3 +40,9 @@ announcements as they are.
 
 ## Decisions
 1. Keep the list-order behaviour from qc-5. Only the coordinate space changes.
+2. (Build) The getter's coordinates were already right: dnd-kit's droppable `Rect`s follow scroll live, and
+   `sortableKeyboardCoordinates` adds no scroll offset either. The fault was the KeyboardSensor turning the vertical part
+   of a diagonal move (row start ↔ end of the previous row) into a *smooth* page scroll, so until it landed the card sat
+   beside a later gift, which won `closestCenter`. Fix: `scrollBehavior: "auto"` on the KeyboardSensor. The test drives
+   the real sensor on a faked scrolled page (`document.scrollingElement`, `scrollTop`, `scrollBy`) rather than calling
+   the getter, because the getter alone can't show the bug.

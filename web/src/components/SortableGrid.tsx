@@ -82,7 +82,10 @@ export function SortableGrid<T extends { id: number; title: string }>({
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 6 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: listKeyboardCoordinates(ids) }),
+    // A move to the next row is diagonal; the sensor turns its vertical part into a page scroll when the target is past
+    // the middle of the screen. A smooth scroll leaves the card beside a later gift until it lands, so that gift wins
+    // the collision; an instant one lines the target up before dnd-kit checks.
+    useSensor(KeyboardSensor, { coordinateGetter: listKeyboardCoordinates(ids), scrollBehavior: "auto" }),
   );
 
   const title = (id: number | string) => items.find((i) => i.id === Number(id))?.title ?? "the gift";
