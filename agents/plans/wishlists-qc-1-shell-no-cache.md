@@ -1,5 +1,5 @@
 # Plan: Serve the Wishlists app shell with Cache-Control: no-cache
-**Status:** ❌ Not started
+**Status:** ✅ Done 2026-12-07
 **Risk:** review (changes how every Wishlists page is served)
 **Queue:** yes
 
@@ -29,7 +29,7 @@ non-asset files at the `web_dist` root the same header. Write the test first: wi
 `GET /wishlists/` and `GET /wishlists/p/1` both answer 200 with `cache-control: no-cache`. A file under
 `/wishlists/assets/` keeps no such header.
 **Validate:** `scripts/validate.sh` → PASS; the new test fails before the change and passes after.
-**Status:** ❌
+**Status:** ✅ 2026-12-07 b506eec (SPA tests live in tests/test_core.py, there is no test_main.py)
 
 ## Validation
 - `scripts/validate.sh` passes.

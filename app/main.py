@@ -105,10 +105,13 @@ def _mount_web(app: FastAPI, web_dist: Path) -> None:
     def page(path: str):
         if not built:
             return HTMLResponse(COMING_SOON) if path == "" else None
+        # The shell and root files revalidate every time: a cached shell hides nginx's "No access" page and outlives a
+        # deploy's assets. Hashed files under /assets keep their default caching.
+        no_cache = {"Cache-Control": "no-cache"}
         candidate = (root / path).resolve()
         if path and candidate.is_file() and candidate.is_relative_to(root):
-            return FileResponse(candidate)
-        return FileResponse(index)
+            return FileResponse(candidate, headers=no_cache)
+        return FileResponse(index, headers=no_cache)
 
     async def fallback(scope, receive, send):
         if scope["type"] != "http":
