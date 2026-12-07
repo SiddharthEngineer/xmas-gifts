@@ -1,5 +1,5 @@
 # Plan: Admin adds kids and chooses their parents
-**Status:** ❌ Not started
+**Status:** 🚧 In progress
 **Risk:** review (new admin API that changes who can edit a profile)
 **Queue:** yes
 
@@ -46,7 +46,7 @@ several parents was already possible; this plan lets the admin set it up. Owner 
   "claim".
 **Validate:** `uv run --no-project --python 3.12 --with-requirements requirements.txt pytest -q tests/test_admin_kids.py`
 → all pass; `scripts/validate.sh` → PASS.
-**Status:** ❌
+**Status:** ✅ 2026-12-07 (this commit)
 
 ### Task 2: Admin → Kids page
 **Runs:** unattended
