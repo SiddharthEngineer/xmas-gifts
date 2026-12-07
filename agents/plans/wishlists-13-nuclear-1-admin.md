@@ -1,5 +1,5 @@
 # Plan: Nuclear families, part 1: data, kid management and the admin page
-**Status:** 🚧 In progress
+**Status:** ✅ Done (2026-12-07)
 **Risk:** review (schema migration, and changes to who can edit a kid)
 **Queue:** yes
 **Depends on:** wishlists-12-admin-kids
@@ -91,7 +91,7 @@ files):
 **What:** §4 adds the two tables and the column. §5 explains extended vs nuclear families and the kid rule. §10 adds the
 routes, and §11.4 the page. Set this plan's ROADMAP row.
 **Validate:** `scripts/validate.sh` → PASS.
-**Status:** ❌
+**Status:** ✅ 2026-12-07 (this commit)
 
 ## Validation
 - `scripts/validate.sh` passes, including the migration test.

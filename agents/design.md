@@ -75,10 +75,12 @@ All ids are integers; timestamps are ISO-8601 UTC text (works on sqlite and Post
 | Table | Columns | Notes |
 |---|---|---|
 | `users` | id, email UNIQUE, google_sub, display_name, created_at, last_seen_at | |
-| `profiles` | id, user_id UNIQUE NULL, display_name, avatar_url NULL, note TEXT default '', kind (`person`/`kid`), created_by (user id), created_at, reviewed_season INT NULL | One `person` per user; `kid` rows have user_id NULL |
+| `profiles` | id, user_id UNIQUE NULL, display_name, avatar_url NULL, note TEXT default '', kind (`person`/`kid`), created_by (user id), created_at, reviewed_season INT NULL, nuclear_family_id NULL (ON DELETE SET NULL) | One `person` per user; `kid` rows have user_id NULL; only kids use nuclear_family_id |
 | `profile_managers` | profile_id, email, user_id NULL, added_by, added_at; PK (profile_id, email) | Only for kid profiles; a kid's managers are its parents. The admin can create a kid (`created_by`) and add its managers (`added_by`) without being a manager |
 | `families` | id, name, slug UNIQUE, invite_token UNIQUE, invite_enabled BOOL default true, created_at, archived_at NULL | |
 | `memberships` | family_id, email, user_id NULL, source (`admin`/`link`), joined_at; PK (family_id, email) | |
+| `nuclear_families` | id, name, created_at | A household (§5); `families` stay the extended families |
+| `nuclear_members` | nuclear_family_id (CASCADE), email PK, user_id NULL, added_at | The household's adults. Email is the key, so a person is in at most one nuclear family; pending until sign-in, like `memberships` |
 | `items` | id, profile_id, season, title, description default '', url NULL, price_cents NULL, currency default 'USD', image_url NULL, quantity default 1, most_wanted BOOL default false, position INT, status (`active`/`pending_review`/`deleted`), created_at, edited_at | |
 | `claims` | id, item_id NULL, recipient_profile_id, giver_id (user), season, custom_title NULL, custom_url NULL, price_cents NULL, claimed_at, purchased_at NULL, shipped_at NULL, delivered_at NULL, closed BOOL default false | One open claim per item: UNIQUE (item_id) where item_id is not null and not closed (enforce in a transaction; a partial index on Postgres is fine) |
 | `ignores` | giver_id, recipient_profile_id, season; PK (all three) | |
@@ -88,11 +90,18 @@ Invite tokens: `secrets.token_urlsafe(16)` (22 chars); compare with `secrets.com
 ## 5. Visibility (the core rule)
 
 - A user's **families** = families with a membership row for their user id (not archived).
-- A kid profile's **families** = union of the families of its managers (managers that have signed in).
+- A kid profile's **families** = union of the families of its managers (managers that have signed in) and of the
+  signed-in members of its nuclear family.
 - A person profile's families = its user's families.
 - `can_view(user, profile)`: the profile is the user's own, or the user manages it, or the user's families intersect the
   profile's families. Anything else is 404 (never 403, so existence doesn't leak).
 - `can_edit(user, profile)`: own person profile, or a manager of the kid profile.
+- **Extended vs nuclear families.** `families` are extended families: they alone decide who sees whom. A **nuclear
+  family** is a household that gives gifts together; the admin creates it, adds adults by email (one nuclear family per
+  person) and puts kids in it. A user **manages** a kid if they have a manager row for it (its own parents) **or** the kid
+  is in their nuclear family (`managed_kid_ids`). Kids keep their parent rows, so a parent in another household still
+  manages the kid, and a kid always keeps at least one: deleting a kid removes its manager rows and takes it out of its
+  nuclear family. Being in a nuclear family changes no visibility on its own beyond reaching the kid's families above.
 - The **dashboard** lists every profile the user can view through a shared family, excluding the user's own person
   profile, each once, with the names of the shared families (the user's families ∩ the profile's families).
 - `visibility.py` holds these as plain functions over a connection; every router uses them. Test them hard.
@@ -185,6 +194,11 @@ All JSON under `/wishlists/api`. Errors: `{"error": "<code>", "message": "<human
 | `POST /admin/kids` `{name, parent_emails:[…]}` | admin | create a kid with these parents (at least one valid email, else 422 `invalid`); the admin is a parent only if listed. 201 `{kid}` |
 | `POST /admin/kids/{id}/parents` `{email}` | admin | add a parent (pending until they sign in); idempotent. `{kid}` |
 | `DELETE /admin/kids/{id}/parents/{email}` | admin | remove a parent (§6 claim cleanup); 409 `last_parent` if no manager row would be left. `{kid}` |
+| `GET /admin/nuclear-families` | admin | `[{id, name, members:[{email, name, signed_in}], kids:[{id, name}]}]` by name. No claims |
+| `POST /admin/nuclear-families` `{name}`, `PATCH/DELETE /admin/nuclear-families/{id}` | admin | create (201) / rename / delete (its kids keep their parents and leave it; §6 claim cleanup) |
+| `POST /admin/nuclear-families/{id}/members` `{emails:[…]}` | admin | `{added, skipped, invalid, elsewhere}`; `elsewhere` = already in another nuclear family, not moved |
+| `DELETE /admin/nuclear-families/{id}/members/{email}` | admin | remove an adult (§6 claim cleanup) |
+| `PUT/DELETE /admin/nuclear-families/{id}/kids/{profile_id}` | admin | put a live kid in (moving it from any other) / take it out; 409 `no_parent` if it has no manager row of its own |
 
 ## 11. Pages (web/)
 
@@ -214,7 +228,10 @@ component). The editor has no giver preview: you can't claim on your own list, s
    members table with Remove, Add by email (comma/newline separated), invite link Copy / Turn off-on / Rotate, kids
    listed through parents with a "Manage kids and parents" link; `/admin/overview` table; `/admin/kids` (Kids chip):
    New kid (name, parents' emails, comma/newline separated) and a card per kid with its parents ("not signed in yet"
-   when pending), Remove (confirm) and Add parent.
+   when pending), Remove (confirm) and Add parent; `/admin/nuclear` (Nuclear families chip, beside Kids): create, and
+   a card per nuclear family with Rename, Delete (confirm), its adults (Remove with a confirm; add by email, with
+   "already in another nuclear family" reported) and its kids (Take out with a confirm; a picker of every live kid to
+   put in, saying when a kid moves from another household).
 5. **Join `/join/:token`**: signed out → "Sign in with Google to join {family}" linking to
    `{login_url}?next=/wishlists/join/{token}`; signed in → "Join {family}?" + member count + Join → dashboard; already a
    member → redirect to dashboard; dead link → "This invite link isn't active. Ask Siddharth for a new one."
