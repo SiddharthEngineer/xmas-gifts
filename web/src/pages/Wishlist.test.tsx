@@ -146,7 +146,7 @@ describe("editor", () => {
     visit("/me");
     await screen.findByRole("heading", { name: "My wishlist" });
     expect(screen.getByRole("link", { name: "← Return to Dashboard" }).getAttribute("href")).toBe("/wishlists");
-    expect(screen.queryByText("View as giver")).toBeNull();
+    expect(screen.queryByText(/view as giver/i)).toBeNull();
   });
 
   it("adds a gift through the sheet and deletes one after confirming", async () => {

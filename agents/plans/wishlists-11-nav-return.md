@@ -1,5 +1,5 @@
 # Plan: "← Return to Dashboard" on every inner page; drop "View as giver"
-**Status:** ❌ Not started
+**Status:** ✅ Done 2026-12-07 (human test steps on preprod pending)
 **Risk:** review (UI change on every page but the dashboard)
 **Queue:** yes
 
@@ -54,7 +54,7 @@ add next to these, assert that "View as giver" is gone; otherwise state that in 
 **What:** In design.md §11, say that every page but the dashboard starts with "← Return to Dashboard" at the top
 left, and drop any mention of a giver preview from the editor. Set this plan's ROADMAP row.
 **Validate:** `scripts/validate.sh` → PASS.
-**Status:** ❌
+**Status:** ✅ 2026-12-07, this commit
 
 ## Validation
 - `scripts/validate.sh` passes.
