@@ -1057,7 +1057,22 @@ h3 {
   padding: 10px 8px 10px 0;
   border-top: 1px solid var(--border);
   vertical-align: middle;
+}
+
+/* Only email addresses break anywhere; short words, dates and buttons stay whole. */
+.admin-table td.cell-email {
   overflow-wrap: anywhere;
+}
+
+.admin-table td.cell-nowrap {
+  white-space: nowrap;
+}
+
+/* Phone width: the "Via" column gives its room to the email column. */
+@media (max-width: 480px) {
+  .admin-table .col-via {
+    display: none;
+  }
 }
 
 .admin-table td .tag {

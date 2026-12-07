@@ -1,5 +1,5 @@
 # Plan: Admin members table without mid-word breaks at 390 px
-**Status:** ❌ Not started
+**Status:** ✅ Done 2026-12-07 (PR open)
 **Risk:** review (visual change; a validator checks it on preprod)
 **Queue:** yes
 
@@ -26,7 +26,8 @@ table is still wider than the card at 390 px, use the same stacked-row pattern a
 (see `.people-table` rules under the phone media query in `styles.css`), or hide the "Via" column below 480 px.
 **Validate:** `scripts/validate.sh` → PASS. In `npm --prefix web run dev` at 390 px on `/admin/families/:id` with two
 members, `document.documentElement.scrollWidth === 390`, and the Remove button's `getClientRects().length === 1`.
-**Status:** ❌
+**Status:** ✅ 2026-12-07 (this commit). Without "Via" the emails broke every 3-4 letters at 390 px, so "Via" is hidden
+below 480 px; emails now wrap once at "@".
 
 ## Validation
 - `scripts/validate.sh` passes.
