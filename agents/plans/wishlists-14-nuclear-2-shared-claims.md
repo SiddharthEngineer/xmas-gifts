@@ -1,5 +1,5 @@
 # Plan: Nuclear families, part 2: shared claims, shopping list and status
-**Status:** ❌ Not started
+**Status:** ✅ Done 2026-12-07
 **Risk:** review (changes who sees claims: the spoiler rules)
 **Queue:** yes
 **Depends on:** wishlists-13-nuclear-1-admin
@@ -84,7 +84,7 @@ null. A recipient's own view never changes: owner views carry no claim data. Tes
   inside it who receives the gift".
 - Set this plan's ROADMAP row.
 **Validate:** `scripts/validate.sh` → PASS.
-**Status:** ✅ 2026-12-07 (this commit)
+**Status:** ✅ 2026-12-07 (c32aece)
 
 ## Validation
 - `scripts/validate.sh` passes, including `tests/test_spoilers.py` unchanged and the new shared-claim tests.
