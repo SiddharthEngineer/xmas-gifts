@@ -30,7 +30,7 @@ sharing it (`flex: 1 1 auto; white-space: nowrap`). Put the family `select` on i
 **Validate:** `scripts/validate.sh` → PASS. In `npm --prefix web run dev` at 390 px wide, all four segments share one row
 (`new Set([...document.querySelectorAll('[aria-label="Filter by status"] button')].map(b => b.getBoundingClientRect().top)).size === 1`),
 and `document.documentElement.scrollWidth === 390`.
-**Status:** ❌
+**Status:** ✅ 2026-12-07 (this commit)
 
 ## Validation
 - `scripts/validate.sh` passes.
