@@ -4,6 +4,7 @@ import { Card, ErrorState, Loading, NoAccess, NoFamily, SignedOut } from "./comp
 import { MeProvider, useMe } from "./me";
 import AdminFamilies from "./pages/AdminFamilies";
 import AdminFamily from "./pages/AdminFamily";
+import AdminKids from "./pages/AdminKids";
 import AdminOverview from "./pages/AdminOverview";
 import Dashboard from "./pages/Dashboard";
 import Editor from "./pages/Editor";
@@ -64,6 +65,7 @@ export default function App() {
             <Route path="/admin" element={<AdminOnly><AdminFamilies /></AdminOnly>} />
             <Route path="/admin/families/:id" element={<AdminOnly><AdminFamily /></AdminOnly>} />
             <Route path="/admin/overview" element={<AdminOnly><AdminOverview /></AdminOnly>} />
+            <Route path="/admin/kids" element={<AdminOnly><AdminKids /></AdminOnly>} />
             <Route path="/join/:token" element={<Join />} />
             <Route path="*" element={<NotFound />} />
           </Routes>

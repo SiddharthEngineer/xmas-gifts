@@ -76,7 +76,7 @@ All ids are integers; timestamps are ISO-8601 UTC text (works on sqlite and Post
 |---|---|---|
 | `users` | id, email UNIQUE, google_sub, display_name, created_at, last_seen_at | |
 | `profiles` | id, user_id UNIQUE NULL, display_name, avatar_url NULL, note TEXT default '', kind (`person`/`kid`), created_by (user id), created_at, reviewed_season INT NULL | One `person` per user; `kid` rows have user_id NULL |
-| `profile_managers` | profile_id, email, user_id NULL, added_by, added_at; PK (profile_id, email) | Only for kid profiles |
+| `profile_managers` | profile_id, email, user_id NULL, added_by, added_at; PK (profile_id, email) | Only for kid profiles; a kid's managers are its parents. The admin can create a kid (`created_by`) and add its managers (`added_by`) without being a manager |
 | `families` | id, name, slug UNIQUE, invite_token UNIQUE, invite_enabled BOOL default true, created_at, archived_at NULL | |
 | `memberships` | family_id, email, user_id NULL, source (`admin`/`link`), joined_at; PK (family_id, email) | |
 | `items` | id, profile_id, season, title, description default '', url NULL, price_cents NULL, currency default 'USD', image_url NULL, quantity default 1, most_wanted BOOL default false, position INT, status (`active`/`pending_review`/`deleted`), created_at, edited_at | |
@@ -181,6 +181,10 @@ All JSON under `/wishlists/api`. Errors: `{"error": "<code>", "message": "<human
 | `POST /admin/families/{id}/members` `{emails:[…]}`, `DELETE /admin/families/{id}/members/{email}` | admin | add (source `admin`) / remove |
 | `POST /admin/families/{id}/invite` `{enabled?: bool, rotate?: bool}` | admin | toggle / new token |
 | `GET /admin/overview` | admin | per profile: name, kind, families, item count. No claims |
+| `GET /admin/kids` | admin | every live kid (has a manager row), by name: `{kids:[{id, name, avatar_url, parents:[{email, name, signed_in}], families:[name]}]}`. No claims |
+| `POST /admin/kids` `{name, parent_emails:[…]}` | admin | create a kid with these parents (at least one valid email, else 422 `invalid`); the admin is a parent only if listed. 201 `{kid}` |
+| `POST /admin/kids/{id}/parents` `{email}` | admin | add a parent (pending until they sign in); idempotent. `{kid}` |
+| `DELETE /admin/kids/{id}/parents/{email}` | admin | remove a parent (§6 claim cleanup); 409 `last_parent` if no manager row would be left. `{kid}` |
 
 ## 11. Pages (web/)
 
@@ -208,7 +212,9 @@ component). The editor has no giver preview: you can't claim on your own list, s
    Keep all, Remove all, Done.
 4. **Admin `/admin`** (admin only, else 404 page): families list + New family; `/admin/families/:id`: rename, archive,
    members table with Remove, Add by email (comma/newline separated), invite link Copy / Turn off-on / Rotate, kids
-   listed through parents; `/admin/overview` table.
+   listed through parents with a "Manage kids and parents" link; `/admin/overview` table; `/admin/kids` (Kids chip):
+   New kid (name, parents' emails, comma/newline separated) and a card per kid with its parents ("not signed in yet"
+   when pending), Remove (confirm) and Add parent.
 5. **Join `/join/:token`**: signed out → "Sign in with Google to join {family}" linking to
    `{login_url}?next=/wishlists/join/{token}`; signed in → "Join {family}?" + member count + Join → dashboard; already a
    member → redirect to dashboard; dead link → "This invite link isn't active. Ask Siddharth for a new one."

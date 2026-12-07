@@ -211,3 +211,17 @@ export interface AdminOverview {
   season: number;
   profiles: AdminOverviewProfile[];
 }
+
+export interface AdminKidParent {
+  email: string;
+  name: string | null;
+  signed_in: boolean;
+}
+
+export interface AdminKid {
+  id: number;
+  name: string;
+  avatar_url: string | null;
+  parents: AdminKidParent[];
+  families: string[];
+}

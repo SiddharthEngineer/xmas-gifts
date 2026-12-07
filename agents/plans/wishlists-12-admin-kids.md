@@ -1,5 +1,5 @@
 # Plan: Admin adds kids and chooses their parents
-**Status:** ❌ Not started
+**Status:** ✅ Done 2026-12-07
 **Risk:** review (new admin API that changes who can edit a profile)
 **Queue:** yes
 
@@ -46,7 +46,7 @@ several parents was already possible; this plan lets the admin set it up. Owner 
   "claim".
 **Validate:** `uv run --no-project --python 3.12 --with-requirements requirements.txt pytest -q tests/test_admin_kids.py`
 → all pass; `scripts/validate.sh` → PASS.
-**Status:** ❌
+**Status:** ✅ 2026-12-07 (this commit)
 
 ### Task 2: Admin → Kids page
 **Runs:** unattended
@@ -60,7 +60,7 @@ On the family page, the Kids section's hint links to `/admin/kids` ("Manage kids
 `wishlists-11-nav-return` has merged, put its `BackToDashboard` at the top of the new page; otherwise match the other
 admin pages' header.
 **Validate:** `scripts/validate.sh` → PASS (tsc strict and the build).
-**Status:** ❌
+**Status:** ✅ 2026-12-07 (this commit)
 
 ### Task 3: docs
 **Runs:** unattended
@@ -68,7 +68,7 @@ admin pages' header.
 **What:** Add the four routes to §10 and the Kids page to §11.4. Note in §4 that the admin can be a kid's creator
 without being its manager. Set this plan's ROADMAP row.
 **Validate:** `scripts/validate.sh` → PASS.
-**Status:** ❌
+**Status:** ✅ 2026-12-07 (this commit)
 
 ## Validation
 - `scripts/validate.sh` passes.
