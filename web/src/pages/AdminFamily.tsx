@@ -213,7 +213,7 @@ export default function AdminFamily() {
               <tr>
                 <th>Email</th>
                 <th>Name</th>
-                <th>Via</th>
+                <th className="col-via">Via</th>
                 <th>Joined</th>
                 <th>
                   <span className="visually-hidden">Remove</span>
@@ -223,11 +223,11 @@ export default function AdminFamily() {
             <tbody>
               {family.members.map((m) => (
                 <tr key={m.email}>
-                  <td>{m.email}</td>
+                  <td className="cell-email">{m.email}</td>
                   <td>{m.name ?? <span className="muted">not signed in yet</span>}</td>
-                  <td>{m.source}</td>
-                  <td>{shortDate(m.joined_at)}</td>
-                  <td>
+                  <td className="cell-nowrap col-via">{m.source}</td>
+                  <td className="cell-nowrap">{shortDate(m.joined_at)}</td>
+                  <td className="cell-nowrap">
                     <button
                       type="button"
                       className="link-button"
