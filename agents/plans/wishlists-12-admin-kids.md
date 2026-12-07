@@ -1,5 +1,5 @@
 # Plan: Admin adds kids and chooses their parents
-**Status:** 🚧 In progress
+**Status:** ✅ Done 2026-12-07
 **Risk:** review (new admin API that changes who can edit a profile)
 **Queue:** yes
 
@@ -68,7 +68,7 @@ admin pages' header.
 **What:** Add the four routes to §10 and the Kids page to §11.4. Note in §4 that the admin can be a kid's creator
 without being its manager. Set this plan's ROADMAP row.
 **Validate:** `scripts/validate.sh` → PASS.
-**Status:** ❌
+**Status:** ✅ 2026-12-07 (this commit)
 
 ## Validation
 - `scripts/validate.sh` passes.
