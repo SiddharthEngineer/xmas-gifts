@@ -1,5 +1,5 @@
 # Plan: Admin members table without mid-word breaks at 390 px
-**Status:** ❌ Not started
+**Status:** ✅ Done 2026-12-07 (PR open)
 **Risk:** review (visual change; a validator checks it on preprod)
 **Queue:** yes
 
