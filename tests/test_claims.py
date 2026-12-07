@@ -257,7 +257,7 @@ def test_shopping_list_groups_and_totals(client, headers, ann_and_bob):
     assert [(g["recipient"]["profile_id"], g["recipient"]["name"]) for g in body["recipients"]] == \
         [(kid, "Abe"), (ann, "Ann")]
     kite = body["recipients"][0]["claims"][0]
-    assert kite == {"id": kite["id"], "title": "Kite", "url": "https://shop.example.com/kite",
+    assert kite == {"id": kite["id"], "giver_name": "Test", "mine": True, "title": "Kite", "url": "https://shop.example.com/kite",
                     "image_url": "https://shop.example.com/kite.png", "price_cents": 250, "custom": False,
                     "purchased": False, "shipped": False, "delivered": False, "purchased_at": None,
                     "shipped_at": None, "delivered_at": None, "item_removed": False, "item_edited": False}

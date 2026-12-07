@@ -24,7 +24,7 @@ const PEOPLE = [
 ];
 
 function claim(id: number, extra: Partial<ShoppingClaim> = {}): ShoppingClaim {
-  return { id, title: `Gift ${id}`, url: null, image_url: null, price_cents: 1000, custom: false, purchased: false,
+  return { id, giver_name: "Me", mine: true, title: `Gift ${id}`, url: null, image_url: null, price_cents: 1000, custom: false, purchased: false,
     shipped: false, delivered: false, purchased_at: null, shipped_at: null, delivered_at: null, item_removed: false,
     item_edited: false, ...extra };
 }
@@ -166,6 +166,21 @@ describe("shopping list", () => {
     fireEvent.click(within(row).getByRole("checkbox", { name: "Purchased" }));
     expect(await screen.findByText('Couldn\'t update "Gift 11": Nope.')).toBeTruthy();
     expect((within(row).getByRole("checkbox", { name: "Purchased" }) as HTMLInputElement).checked).toBe(false);
+  });
+
+  it("tags a household member's claim with their name, and offers it the same actions", async () => {
+    serve(undefined, {
+      season: 2026,
+      recipients: [{ recipient: { profile_id: 3, name: "Cat" }, claims: [
+        claim(11), claim(12, { mine: false, giver_name: "Ana" }),
+      ] }],
+      total_cents: 2000,
+    });
+    await visit();
+    const row = (id: number) => screen.getByText(`Gift ${id}`).closest("li")!;
+    expect(within(row(12)).getByText("Ana")).toBeTruthy();
+    expect(within(row(12)).getByRole("button", { name: "Unclaim" })).toBeTruthy();
+    expect(within(row(11)).queryByText("Me")).toBeNull();
   });
 
   it("offers Unclaim until purchased and Remove for custom or removed gifts, with tags", async () => {

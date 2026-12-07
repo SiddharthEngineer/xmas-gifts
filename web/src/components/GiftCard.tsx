@@ -42,6 +42,7 @@ export function GiftCard({ item, mode, onClaim, onUnclaim, onEdit, onDelete, bus
   const giver = mode === "giver" ? (item as GiverItem) : null;
   const claimed = giver?.claimed ?? false;
   const mine = giver?.claimed_by_me ?? false;
+  const claimedBy = mine ? giver?.claimed_by : null;
 
   return (
     <article className={claimed && !mine ? "card gift dimmed" : "card gift"} aria-label={item.title}>
@@ -54,7 +55,7 @@ export function GiftCard({ item, mode, onClaim, onUnclaim, onEdit, onDelete, bus
             </span>
           )}
           {item.quantity > 1 && <span className="badge badge-quiet">×{item.quantity}</span>}
-          {giver && claimed && <span className="badge">{mine ? "Claimed by you" : "Claimed"}</span>}
+          {giver && claimed && <span className="badge">{mine ? `Claimed by ${claimedBy || "you"}` : "Claimed"}</span>}
           {handle}
         </div>
         <h3 className="card-title">{item.title}</h3>

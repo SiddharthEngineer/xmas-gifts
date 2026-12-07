@@ -124,7 +124,10 @@ export interface OwnerItem {
 
 export interface GiverItem extends OwnerItem {
   claimed: boolean;
+  /** Shared with me: my own claim, or my nuclear family's for someone outside it (§6). */
   claimed_by_me: boolean;
+  /** Who claimed it, when it's shared with me and not my own claim; null otherwise. */
+  claimed_by: string | null;
 }
 
 export interface ProfileView<I extends OwnerItem = GiverItem> {
@@ -135,6 +138,9 @@ export interface ProfileView<I extends OwnerItem = GiverItem> {
 
 export interface ShoppingClaim {
   id: number;
+  giver_name: string;
+  /** False for a claim someone in my nuclear family made (§7). */
+  mine: boolean;
   title: string;
   url: string | null;
   image_url: string | null;

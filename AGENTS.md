@@ -35,4 +35,5 @@ Each step runs once its part exists. CI runs it, then builds the Docker image an
 - Work on a branch and open a PR to `main` (merge commits). A merge deploys nothing: engineerfamily's preprod picks up
   the newest tag; prod moves only through engineerfamily's `make prod-release` (the user's).
 - Never push tags, edit releases, deploy prod or touch `/srv` checkouts.
-- Spoilers are bugs: no response an owner (or a kid's manager in edit mode) receives may reveal claims.
+- Spoilers are bugs: no response an owner (or a kid's manager in edit mode) receives may reveal claims. Claims are shared
+  only within the giver's nuclear family, never with anyone inside it who receives the gift.

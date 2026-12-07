@@ -9,7 +9,7 @@ const BASE: OwnerItem = {
 };
 
 function giver(extra: Partial<GiverItem> = {}): GiverItem {
-  return { ...BASE, claimed: false, claimed_by_me: false, ...extra };
+  return { ...BASE, claimed: false, claimed_by_me: false, claimed_by: null, ...extra };
 }
 
 afterEach(cleanup);
@@ -53,10 +53,21 @@ describe("GiftCard", () => {
     expect(onUnclaim).toHaveBeenCalled();
   });
 
+  it("giver: claimed by someone in my nuclear family names them and offers Unclaim", () => {
+    const onUnclaim = vi.fn();
+    render(<GiftCard item={giver({ claimed: true, claimed_by_me: true, claimed_by: "Ana" })} mode="giver"
+      onClaim={() => {}} onUnclaim={onUnclaim} />);
+    expect(screen.getByText("Claimed by Ana")).toBeTruthy();
+    expect(screen.queryByText("Claimed by you")).toBeNull();
+    expect(screen.getByRole("article").className).not.toContain("dimmed");
+    fireEvent.click(screen.getByRole("button", { name: "Unclaim" }));
+    expect(onUnclaim).toHaveBeenCalled();
+  });
+
   it("owner: Edit and Delete, and nothing about claims even if the item carries claim fields", () => {
     const onEdit = vi.fn();
     const onDelete = vi.fn();
-    render(<GiftCard item={giver({ claimed: true, claimed_by_me: true })} mode="owner" onClaim={() => {}}
+    render(<GiftCard item={giver({ claimed: true, claimed_by_me: true, claimed_by: "Ana" })} mode="owner" onClaim={() => {}}
       onUnclaim={() => {}} onEdit={onEdit} onDelete={onDelete} />);
     expect(screen.queryByText(/claim/i)).toBeNull();
     expect(screen.queryByRole("button", { name: /claim/i })).toBeNull();

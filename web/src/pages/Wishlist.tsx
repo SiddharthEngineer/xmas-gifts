@@ -72,18 +72,19 @@ export default function Wishlist() {
   async function toggleClaim(item: GiverItem, claim: boolean) {
     latest.current++; // an in-flight reload predates this change
     setBusy((b) => new Set(b).add(item.id));
-    patchItem(item.id, { claimed: claim, claimed_by_me: claim });
+    patchItem(item.id, { claimed: claim, claimed_by_me: claim, claimed_by: null });
     try {
       const res = claim
         ? await api.post<{ item: GiverItem }>(`/items/${item.id}/claim`)
         : await api.del<{ item: GiverItem }>(`/items/${item.id}/claim`);
-      patchItem(item.id, { claimed: res.item.claimed, claimed_by_me: res.item.claimed_by_me });
+      patchItem(item.id, { claimed: res.item.claimed, claimed_by_me: res.item.claimed_by_me,
+        claimed_by: res.item.claimed_by });
     } catch (e) {
       if (claim && e instanceof ApiError && e.code === "already_claimed") {
-        patchItem(item.id, { claimed: true, claimed_by_me: false });
+        patchItem(item.id, { claimed: true, claimed_by_me: false, claimed_by: null });
         showToast("Someone just claimed this");
       } else {
-        patchItem(item.id, { claimed: item.claimed, claimed_by_me: item.claimed_by_me });
+        patchItem(item.id, { claimed: item.claimed, claimed_by_me: item.claimed_by_me, claimed_by: item.claimed_by });
         showToast(errorMessage(e));
       }
     } finally {
@@ -111,7 +112,7 @@ export default function Wishlist() {
   const { profile, items } = data;
   const giverView = isGiverView(items);
   const shown = giverView ? sortItems(items, sort) : sortItems(items.map((i) => ({ ...i, claimed: false,
-    claimed_by_me: false })), sort);
+    claimed_by_me: false, claimed_by: null })), sort);
 
   return (
     <main className="page wishlist">

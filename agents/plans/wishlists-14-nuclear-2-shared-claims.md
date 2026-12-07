@@ -1,5 +1,5 @@
 # Plan: Nuclear families, part 2: shared claims, shopping list and status
-**Status:** ❌ Not started
+**Status:** ✅ Done 2026-12-07
 **Risk:** review (changes who sees claims: the spoiler rules)
 **Queue:** yes
 **Depends on:** wishlists-13-nuclear-1-admin
@@ -40,7 +40,7 @@ null. A recipient's own view never changes: owner views carry no claim data. Tes
 - Same for a kid in the household.
 - C sees `claimed` only, and no key on C's own list contains "claim".
 **Validate:** `uv run --no-project --python 3.12 --with-requirements requirements.txt pytest -q` → all pass.
-**Status:** ❌
+**Status:** ✅ 2026-12-07 (213f4e9)
 
 ### Task 2: claim, shopping list, status
 **Runs:** unattended
@@ -60,7 +60,7 @@ null. A recipient's own view never changes: owner views carry no claim data. Tes
   - A household member's status for C reflects A's claim.
   - For people without a nuclear family, every existing test passes unchanged.
 **Validate:** the pytest command → all pass.
-**Status:** ❌
+**Status:** ✅ 2026-12-07 (6ae1866)
 
 ### Task 3: UI
 **Runs:** unattended
@@ -71,7 +71,7 @@ null. A recipient's own view never changes: owner views carry no claim data. Tes
 - ShoppingList: on lines where `mine` is false, add a small "{giver_name}" tag next to the title.
 - Component tests for both labels.
 **Validate:** `scripts/validate.sh` → PASS.
-**Status:** ❌
+**Status:** ✅ 2026-12-07 (ba294fc)
 
 ### Task 4: docs
 **Runs:** unattended
@@ -84,7 +84,7 @@ null. A recipient's own view never changes: owner views carry no claim data. Tes
   inside it who receives the gift".
 - Set this plan's ROADMAP row.
 **Validate:** `scripts/validate.sh` → PASS.
-**Status:** ❌
+**Status:** ✅ 2026-12-07 (c32aece)
 
 ## Validation
 - `scripts/validate.sh` passes, including `tests/test_spoilers.py` unchanged and the new shared-claim tests.

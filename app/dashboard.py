@@ -1,7 +1,8 @@
 """The giver's dashboard and Ignore (design.md §5, §7, §10).
 
-Each row is a profile the user shares a family with; its status comes only from the user's own open claims on it this
-season, so the dashboard says nothing about anyone else's claims.
+Each row is a profile the user shares a family with; its status comes from the open claims on it this season that are
+shared with the user (`visibility.shared_with_me`): their nuclear family's for someone outside it, only their own for
+someone inside it. Nothing about anyone else's claims shows.
 """
 
 from collections import defaultdict
@@ -15,7 +16,7 @@ from sqlalchemy.exc import IntegrityError
 from .auth import User, current_user
 from .db import claims, families, ignores, items, profiles
 from .seasons import current_season
-from .visibility import require_view, visible_profiles
+from .visibility import require_view, shared_claims_clause, visible_profiles
 
 router = APIRouter(prefix="/wishlists/api")
 
@@ -52,7 +53,8 @@ def dashboard(request: Request, user: User = Depends(current_user)) -> dict:
             .group_by(items.c.profile_id)).all())
         mine: dict[int, list] = defaultdict(list)
         for c in conn.execute(sa.select(claims).where(
-                claims.c.giver_id == user.id, claims.c.season == season, claims.c.closed.is_(False),
+                shared_claims_clause(conn, user.id, claims.c.giver_id, claims.c.recipient_profile_id),
+                claims.c.season == season, claims.c.closed.is_(False),
                 claims.c.recipient_profile_id.in_(ids))).mappings():
             mine[c["recipient_profile_id"]].append(c)
         ignored = set(conn.execute(sa.select(ignores.c.recipient_profile_id).where(
