@@ -274,7 +274,9 @@ export default function AdminFamily() {
 
       <section className="card stack" aria-labelledby="kids-title">
         <h2 id="kids-title">Kids</h2>
-        <p className="field-hint">Kids belong to a family through their parents.</p>
+        <p className="field-hint">
+          Kids belong to a family through their parents. <Link to="/admin/kids">Manage kids and parents</Link>
+        </p>
         {family.kids.length === 0 ? (
           <p className="muted">No kids.</p>
         ) : (

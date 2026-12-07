@@ -60,7 +60,7 @@ On the family page, the Kids section's hint links to `/admin/kids` ("Manage kids
 `wishlists-11-nav-return` has merged, put its `BackToDashboard` at the top of the new page; otherwise match the other
 admin pages' header.
 **Validate:** `scripts/validate.sh` → PASS (tsc strict and the build).
-**Status:** ❌
+**Status:** ✅ 2026-12-07 (this commit)
 
 ### Task 3: docs
 **Runs:** unattended

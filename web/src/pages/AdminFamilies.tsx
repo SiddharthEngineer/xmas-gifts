@@ -51,6 +51,9 @@ export default function AdminFamilies() {
           <Link className="chip" to="/admin/overview">
             Overview
           </Link>
+          <Link className="chip" to="/admin/kids">
+            Kids
+          </Link>
         </nav>
       </header>
 
