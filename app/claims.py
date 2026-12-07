@@ -1,6 +1,8 @@
-"""Claims and the giver's private shopping list (design.md §6, §7, §10).
+"""Claims and the giver's shopping list (design.md §6, §7, §10).
 
-Everything here answers only to the giver: an owner never receives a response that mentions a claim on their own list.
+Everything here answers only to the givers a claim is shared with (`visibility.shared_with_me`: its giver, and the
+giver's nuclear family when the recipient is outside it). An owner never receives a response that mentions a claim on
+their own list.
 One open claim per item is enforced twice: the claim transaction re-checks for an open claim after locking the item row
 (`FOR UPDATE` on Postgres; a no-op write takes sqlite's write lock), and the partial unique index `uq_claims_open_item`
 turns any race that slips through into the same 409.
@@ -15,10 +17,10 @@ from sqlalchemy.engine import Connection
 from sqlalchemy.exc import IntegrityError
 
 from .auth import User, current_user
-from .db import claims, items, now_iso, profiles
+from .db import claims, items, now_iso, profiles, users
 from .items import ITEM_NOT_FOUND, MAX_PRICE_CENTS, Title, giver_item, http_url
 from .seasons import current_season
-from .visibility import can_view, require_view
+from .visibility import can_view, require_view, shared_claims_clause, shared_with_me
 
 router = APIRouter(prefix="/wishlists/api")
 
@@ -79,7 +81,7 @@ def unclaim_item(item_id: int, request: Request, user: User = Depends(current_us
     with request.app.state.engine.begin() as conn:
         row = _viewable_item(conn, user, item_id, season)
         mine = _open_claim(conn, item_id)
-        if mine is None or mine["giver_id"] != user.id:
+        if mine is None or not shared_with_me(conn, user.id, mine["giver_id"], mine["recipient_profile_id"]):
             raise HTTPException(404, detail=NOT_CLAIMED)
         if mine["purchased_at"] is not None:
             raise HTTPException(409, detail=PURCHASED)
@@ -118,11 +120,14 @@ def _item_removed(row) -> bool:
     return not _is_custom(row) and row["item_status"] in (None, "deleted")
 
 
-def claim_json(row) -> dict:
-    """One shopping-list line. `row` is a claim joined with its item (`item_*` columns, NULL for custom gifts)."""
+def claim_json(row, user_id: int) -> dict:
+    """One shopping-list line. `row` is a claim joined with its item (`item_*` columns, NULL for custom gifts) and its
+    giver's name; `mine` says whether `user_id` made it or someone in their nuclear family did."""
     custom = _is_custom(row)
     return {
         "id": row["id"],
+        "giver_name": row["giver_name"],
+        "mine": row["giver_id"] == user_id,
         "title": row["custom_title"] if custom else (row["item_title"] or "Removed item"),
         "url": row["custom_url"] if custom else row["item_url"],
         "image_url": None if custom else row["item_image_url"],
@@ -143,35 +148,53 @@ def _claims_query():
     return (
         sa.select(claims, items.c.title.label("item_title"), items.c.url.label("item_url"),
                   items.c.image_url.label("item_image_url"), items.c.status.label("item_status"),
-                  items.c.edited_at.label("item_edited_at"), profiles.c.display_name.label("recipient_name"))
+                  items.c.edited_at.label("item_edited_at"), profiles.c.display_name.label("recipient_name"),
+                  users.c.display_name.label("giver_name"))
         .select_from(claims.outerjoin(items, items.c.id == claims.c.item_id)
-                     .join(profiles, profiles.c.id == claims.c.recipient_profile_id))
+                     .join(profiles, profiles.c.id == claims.c.recipient_profile_id)
+                     .join(users, users.c.id == claims.c.giver_id))
     )
 
 
-def _my_claim(conn: Connection, user: User, claim_id: int, season: int):
-    """The user's own open claim of this season; one 404 for anyone else's or for none."""
-    row = conn.execute(_claims_query().where(
-        claims.c.id == claim_id, claims.c.giver_id == user.id, claims.c.closed.is_(False),
-        claims.c.season == season)).mappings().first()
-    if row is None:
+def _shared_claims(conn: Connection, user: User, season: int, *where):
+    """The open claims of this season shared with the user. Someone else's claim also needs a recipient the user can
+    view, so a household member's claim never names a profile the user doesn't share a family with."""
+    rows = conn.execute(_claims_query().where(
+        shared_claims_clause(conn, user.id, claims.c.giver_id, claims.c.recipient_profile_id),
+        claims.c.closed.is_(False), claims.c.season == season, *where,
+    ).order_by(sa.func.lower(profiles.c.display_name), profiles.c.id, claims.c.claimed_at, claims.c.id)) \
+        .mappings().all()
+    viewable: dict[int, bool] = {}
+
+    def ok(row) -> bool:
+        pid = row["recipient_profile_id"]
+        if row["giver_id"] == user.id:
+            return True
+        if pid not in viewable:
+            viewable[pid] = can_view(conn, user.id, pid)
+        return viewable[pid]
+
+    return [r for r in rows if ok(r)]
+
+
+def _shared_claim(conn: Connection, user: User, claim_id: int, season: int):
+    """An open claim of this season shared with the user; one 404 for anyone else's or for none."""
+    rows = _shared_claims(conn, user, season, claims.c.id == claim_id)
+    if not rows:
         raise HTTPException(404, detail=CLAIM_NOT_FOUND)
-    return row
+    return rows[0]
 
 
 @router.get("/shopping-list")
 def shopping_list(request: Request, user: User = Depends(current_user)) -> dict:
     season = current_season(settings=request.app.state.settings)
     with request.app.state.engine.connect() as conn:
-        rows = conn.execute(_claims_query().where(
-            claims.c.giver_id == user.id, claims.c.closed.is_(False), claims.c.season == season,
-        ).order_by(sa.func.lower(profiles.c.display_name), profiles.c.id, claims.c.claimed_at, claims.c.id)) \
-            .mappings().all()
+        rows = _shared_claims(conn, user, season)
     groups: dict[int, dict] = {}
     for row in rows:
         group = groups.setdefault(row["recipient_profile_id"], {
             "recipient": {"profile_id": row["recipient_profile_id"], "name": row["recipient_name"]}, "claims": []})
-        group["claims"].append(claim_json(row))
+        group["claims"].append(claim_json(row, user.id))
     return {"season": season, "recipients": list(groups.values()),
             "total_cents": sum(r["price_cents"] or 0 for r in rows)}
 
@@ -187,7 +210,7 @@ def add_custom_gift(body: CustomGiftIn, request: Request, user: User = Depends(c
             recipient_profile_id=body.recipient_profile_id, giver_id=user.id, season=season,
             custom_title=body.title, custom_url=body.url, price_cents=body.price_cents, claimed_at=now_iso())
         ).inserted_primary_key[0]
-        return claim_json(_my_claim(conn, user, claim_id, season))
+        return claim_json(_shared_claim(conn, user, claim_id, season), user.id)
 
 
 def cascade(current: dict[str, bool], changes: dict[str, bool]) -> dict[str, bool]:
@@ -208,7 +231,7 @@ def update_claim(claim_id: int, body: ClaimPatch, request: Request, user: User =
     changes = {k: v for k, v in body.model_dump(exclude_unset=True).items() if v is not None}
     season = current_season(settings=request.app.state.settings)
     with request.app.state.engine.begin() as conn:
-        row = _my_claim(conn, user, claim_id, season)
+        row = _shared_claim(conn, user, claim_id, season)
         current = {stage: row[f"{stage}_at"] is not None for stage in STAGES}
         try:
             state = cascade(current, changes)
@@ -218,15 +241,15 @@ def update_claim(claim_id: int, body: ClaimPatch, request: Request, user: User =
         now = now_iso()
         values = {f"{s}_at": (row[f"{s}_at"] or now) if state[s] else None for s in STAGES}
         conn.execute(claims.update().where(claims.c.id == claim_id).values(**values))
-        return claim_json(_my_claim(conn, user, claim_id, season))
+        return claim_json(_shared_claim(conn, user, claim_id, season), user.id)
 
 
 @router.delete("/claims/{claim_id}")
 def delete_claim(claim_id: int, request: Request, user: User = Depends(current_user)) -> dict:
-    """Your own custom gift, a claim whose item was removed, or an unpurchased claim (§7)."""
+    """A shared custom gift, a claim whose item was removed, or an unpurchased claim (§7)."""
     season = current_season(settings=request.app.state.settings)
     with request.app.state.engine.begin() as conn:
-        row = _my_claim(conn, user, claim_id, season)
+        row = _shared_claim(conn, user, claim_id, season)
         if row["purchased_at"] is not None and not _is_custom(row) and not _item_removed(row):
             raise HTTPException(409, detail=PURCHASED)
         conn.execute(claims.delete().where(claims.c.id == claim_id))
