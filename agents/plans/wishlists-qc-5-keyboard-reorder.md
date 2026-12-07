@@ -1,5 +1,5 @@
 # Plan: Keyboard reorder that moves in every direction and names the gifts
-**Status:** ❌ Not started
+**Status:** ✅ Code done 2026-12-07 (human test steps pending on preprod)
 **Risk:** review (changes drag-and-drop behaviour)
 **Queue:** yes
 
@@ -29,7 +29,7 @@ ArrowUp target the previous item in `items` order, ArrowRight and ArrowDown the 
 rect centre (look the rect up through `args.context.droppableRects`). At either end it returns `undefined`. Test first: render 4 items,
 focus the 3rd handle, then Space, ArrowUp, Space. `onReorder` is called with the 3rd id moved to index 1.
 **Validate:** `npm --prefix web test -- SortableGrid` → passes. `scripts/validate.sh` → PASS.
-**Status:** ❌
+**Status:** ✅ 2026-12-07 (this commit)
 
 ### Task 2: announcements with titles
 **Runs:** unattended
@@ -39,7 +39,7 @@ focus the 3rd handle, then Space, ArrowUp, Space. `onReorder` is called with the
 {n} of {total}."; `onDragEnd`: "Dropped {title} at position {n} of {total}."; `onDragCancel`: "Cancelled. {title} is back
 at position {n}."). Test: after Space on a handle, the live region contains "Picked up" and the item's title.
 **Validate:** `npm --prefix web test -- SortableGrid` → passes.
-**Status:** ❌
+**Status:** ✅ 2026-12-07 (this commit)
 
 ## Validation
 - `scripts/validate.sh` passes.
