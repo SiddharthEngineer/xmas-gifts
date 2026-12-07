@@ -1,5 +1,5 @@
 # Plan: Nuclear families, part 1: data, kid management and the admin page
-**Status:** ❌ Not started
+**Status:** 🚧 In progress
 **Risk:** review (schema migration, and changes to who can edit a kid)
 **Queue:** yes
 **Depends on:** wishlists-12-admin-kids
@@ -39,7 +39,7 @@ the v1.7.9 prod release (2026-12-07).
 - Append `_m002_nuclear_families` as described in Context. Link pending `nuclear_members` rows on sign-in.
 **Validate:** `uv run --no-project --python 3.12 --with-requirements requirements.txt pytest -q` → all pass. A test
 migrates a DB created at version 1 to version 2, and migrating twice is a no-op.
-**Status:** ❌
+**Status:** ✅ 2026-12-07 (this commit)
 
 ### Task 2: kid management and visibility
 **Runs:** unattended

@@ -15,7 +15,7 @@ from sqlalchemy.engine import Connection
 from sqlalchemy.exc import IntegrityError
 
 from .config import Settings
-from .db import memberships, now_iso, profile_managers, profiles, users
+from .db import memberships, now_iso, nuclear_members, profile_managers, profiles, users
 
 EMAIL_HEADER = "X-Auth-Request-Email"
 SUB_HEADER = "X-Auth-Request-User"
@@ -100,7 +100,7 @@ def _sync_user(conn: Connection, ident: _Identity) -> tuple[int, int]:
             )
         ).inserted_primary_key[0]
 
-    for table in (memberships, profile_managers):
+    for table in (memberships, profile_managers, nuclear_members):
         waiting = (table.c.email == ident.email, table.c.user_id.is_(None))
         # Check first so the common case (nothing waiting) stays read-only.
         if conn.execute(sa.select(sa.literal(1)).select_from(table).where(*waiting).limit(1)).first():
