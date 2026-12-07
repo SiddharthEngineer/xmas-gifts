@@ -80,4 +80,28 @@ describe("SortableGrid keyboard reorder", () => {
     await press(handle, "Space");
     expect(onReorder).not.toHaveBeenCalled();
   });
+
+  it("announces the gifts by title and position, never by id", async () => {
+    renderGrid();
+    const handle = screen.getByRole("button", { name: "Drag to reorder Gift C" });
+    handle.focus();
+    const live = () => screen.getByRole("status").textContent ?? "";
+    await press(handle, "Space");
+    expect(live()).toContain("Picked up Gift C");
+    await press(handle, "ArrowUp");
+    expect(live()).toContain("Moved over Gift B, position 2 of 4.");
+    await press(handle, "Space");
+    expect(live()).toContain("Dropped Gift C at position 2 of 4.");
+    expect(live()).not.toMatch(/Draggable item|droppable area/);
+  });
+
+  it("announces a cancel with the original position", async () => {
+    renderGrid();
+    const handle = screen.getByRole("button", { name: "Drag to reorder Gift C" });
+    handle.focus();
+    await press(handle, "Space");
+    await press(handle, "ArrowUp");
+    await press(handle, "Escape");
+    expect(screen.getByRole("status").textContent).toContain("Cancelled. Gift C is back at position 3.");
+  });
 });

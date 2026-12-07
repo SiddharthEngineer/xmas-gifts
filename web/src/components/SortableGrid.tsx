@@ -6,6 +6,7 @@ import {
   TouchSensor,
   useSensor,
   useSensors,
+  type Announcements,
   type DragEndEvent,
   type KeyboardCoordinateGetter,
 } from "@dnd-kit/core";
@@ -16,7 +17,7 @@ import {
   useSortable,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import type { ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
 
 function SortableCell({ id, label, children }: { id: number; label: string; children: (handle: ReactNode) => ReactNode }) {
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, transform, transition, isDragging } = useSortable({
@@ -84,13 +85,38 @@ export function SortableGrid<T extends { id: number; title: string }>({
     useSensor(KeyboardSensor, { coordinateGetter: listKeyboardCoordinates(ids) }),
   );
 
+  const title = (id: number | string) => items.find((i) => i.id === Number(id))?.title ?? "the gift";
+  const position = (id: number | string) => ids.indexOf(Number(id)) + 1;
+  // Name the gifts instead of dnd-kit's default "Draggable item 19 was moved over droppable area 1".
+  // dnd-kit reports the picked-up card as over itself right away; staying quiet then keeps "Picked up" in the region.
+  const moved = useRef(false);
+  const announcements: Announcements = {
+    onDragStart: ({ active }) => {
+      moved.current = false;
+      return `Picked up ${title(active.id)}. Use the arrow keys to move it, Space to drop, Escape to cancel.`;
+    },
+    onDragOver: ({ active, over }) => {
+      if (!over || (!moved.current && over.id === active.id)) return undefined;
+      moved.current = true;
+      return `Moved over ${title(over.id)}, position ${position(over.id)} of ${ids.length}.`;
+    },
+    onDragEnd: ({ active, over }) =>
+      `Dropped ${title(active.id)} at position ${position(over?.id ?? active.id)} of ${ids.length}.`,
+    onDragCancel: ({ active }) => `Cancelled. ${title(active.id)} is back at position ${position(active.id)}.`,
+  };
+
   function onDragEnd({ active, over }: DragEndEvent) {
     if (!over || active.id === over.id) return;
     onReorder(arrayMove(ids, ids.indexOf(Number(active.id)), ids.indexOf(Number(over.id))));
   }
 
   return (
-    <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
+    <DndContext
+      sensors={sensors}
+      collisionDetection={closestCenter}
+      onDragEnd={onDragEnd}
+      accessibility={{ announcements }}
+    >
       <SortableContext items={ids} strategy={rectSortingStrategy}>
         <div className="gift-grid">
           {before}

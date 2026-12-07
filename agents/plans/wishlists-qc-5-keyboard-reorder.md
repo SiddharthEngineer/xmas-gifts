@@ -39,7 +39,7 @@ focus the 3rd handle, then Space, ArrowUp, Space. `onReorder` is called with the
 {n} of {total}."; `onDragEnd`: "Dropped {title} at position {n} of {total}."; `onDragCancel`: "Cancelled. {title} is back
 at position {n}."). Test: after Space on a handle, the live region contains "Picked up" and the item's title.
 **Validate:** `npm --prefix web test -- SortableGrid` → passes.
-**Status:** ❌
+**Status:** ✅ 2026-12-07 (this commit)
 
 ## Validation
 - `scripts/validate.sh` passes.
