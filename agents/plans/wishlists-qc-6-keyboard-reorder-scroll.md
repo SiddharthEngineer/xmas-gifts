@@ -1,5 +1,5 @@
 # Plan: Keyboard reorder that moves the right way when the page is scrolled
-**Status:** 📝 Ready
+**Status:** ✅ Done 2026-12-07
 **Risk:** review (changes drag-and-drop behaviour)
 **Queue:** yes
 
