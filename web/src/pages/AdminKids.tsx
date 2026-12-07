@@ -96,6 +96,9 @@ export default function AdminKids() {
           <Link className="chip" to="/admin/overview">
             Overview
           </Link>
+          <Link className="chip" to="/admin/nuclear">
+            Nuclear families
+          </Link>
         </nav>
       </header>
 

@@ -225,3 +225,14 @@ export interface AdminKid {
   parents: AdminKidParent[];
   families: string[];
 }
+
+export interface NuclearFamily {
+  id: number;
+  name: string;
+  members: AdminKidParent[];
+  kids: { id: number; name: string }[];
+}
+
+export interface AddNuclearMembersResult extends AddMembersResult {
+  elsewhere: string[];
+}

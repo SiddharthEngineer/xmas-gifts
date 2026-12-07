@@ -83,7 +83,7 @@ files):
 - Add API tests to `tests/test_nuclear.py`: the one-nuclear-family rule (`elsewhere`), moving a kid, the `no_parent`
   409, and a non-admin 403.
 **Validate:** the pytest command → all pass; `scripts/validate.sh` → PASS.
-**Status:** ❌
+**Status:** ✅ 2026-12-07 (this commit)
 
 ### Task 4: docs
 **Runs:** unattended
