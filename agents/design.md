@@ -113,8 +113,16 @@ Two serializations of a list's items:
 - **Owner view** (`view=owner`): only for `can_edit`. Fields: id, title, description, url, price_cents, currency,
   image_url, quantity, most_wanted, position, edited_at. **No claim information of any kind**: no `claimed` field, no
   counts, and ordering only by `position`. A test must assert the JSON contains no key with "claim" in it.
-- **Giver view** (default): for viewers who can view. Adds `claimed: bool` and `claimed_by_me: bool`. Never the claimer's
-  identity. Sort: unclaimed first, then by position (the client can re-sort).
+- **Giver view** (default): for viewers who can view. Adds `claimed: bool`, `claimed_by_me: bool` and
+  `claimed_by: str | null`. `claimed_by_me` means the claim is **shared with** the viewer (below); `claimed_by` is the
+  claimer's name only on a shared claim someone else made, else null. Otherwise never the claimer's identity. Sort:
+  unclaimed first, then by position (the client can re-sort).
+- **Shared claims** (`visibility.shared_with_me`, plan wishlists-14): a nuclear family gives as one. A claim is shared
+  with its giver, and with the other signed-in adults of the giver's nuclear family **when the recipient is outside that
+  household**. A claim for someone inside it (a spouse, a household kid: `household_profile_ids`) stays private to its
+  giver; the rest of the household sees only an anonymous `claimed`. Sharing is worked out on read: a claim keeps its
+  giver, so moving someone between nuclear families needs no data change. People without a nuclear family see no
+  change. A household member's claim is shared only on a recipient the viewer can view themselves.
 - A kid's managers get the giver view when they open the kid from the dashboard and the owner view in the editor: they
   may claim on their own kid's list. A person can never claim on their own list (409).
 - Deleting or editing an item never looks at claims. Delete = `status='deleted'`. A claim whose item is deleted shows
@@ -128,18 +136,23 @@ Two serializations of a list's items:
 
 - `POST /items/{id}/claim`: viewer must `can_view` the item's profile, must not own it (a kid's manager may), item must be
   `active` in the current season and have no open claim (409 `already_claimed`). Creates a claim with `price_cents` copied.
-- `DELETE /items/{id}/claim`: only your own open claim; 409 `purchased` once `purchased_at` is set.
-- `GET /shopping-list`: your open claims for the current season, grouped by recipient profile, with item details
-  (title, url, price, image) or the custom fields, the three timestamps, `item_removed`, `item_edited`, and a total.
+- `DELETE /items/{id}/claim`: only an open claim shared with you (§6); 409 `purchased` once `purchased_at` is set.
+- `GET /shopping-list`: the open claims shared with you (§6) for the current season, so a household's shopping lists
+  match except for each member's private gifts to the household. Grouped by recipient profile, with item details
+  (title, url, price, image) or the custom fields, the three timestamps, `item_removed`, `item_edited`, `giver_name`,
+  `mine` (you made it), and a total over them all.
 - `POST /shopping-list` `{recipient_profile_id, title, url?, price_cents?}`: a custom gift (item_id NULL) for a profile
   you can view.
-- `PATCH /claims/{id}` `{purchased?: bool, shipped?: bool, delivered?: bool}`: ticking a later stage sets the earlier
+- `PATCH /claims/{id}` `{purchased?: bool, shipped?: bool, delivered?: bool}`: any claim shared with you (one 404
+  otherwise); ticking a later stage sets the earlier
   ones; unticking an earlier stage clears the later ones.
-- `DELETE /claims/{id}`: your own custom claim, or a claim whose item was removed, or an unpurchased claim.
-- **Status** of a recipient for a giver (dashboard): over the giver's open claims for that recipient this season:
+- `DELETE /claims/{id}`: a shared custom claim, or a claim whose item was removed, or an unpurchased claim.
+- **Status** of a recipient for a giver (dashboard): over the open claims for that recipient this season shared with the
+  giver (their household's for a recipient outside it, only their own for one inside it):
   none → `not_started` (grey); any claim not purchased → `claimed` (yellow); all purchased, any not delivered →
   `purchased` (green; shipped counts as purchased); all delivered → `delivered` (dark green).
-- `PUT /ignores/{profile_id}` `{ignored: bool}`. Ignored rows sort last and don't count toward "done".
+- `PUT /ignores/{profile_id}` `{ignored: bool}`. Ignored rows sort last and don't count toward "done". Ignores stay per
+  person, even in a nuclear family.
 
 ## 8. Seasons
 
@@ -171,7 +184,7 @@ All JSON under `/wishlists/api`. Errors: `{"error": "<code>", "message": "<human
 | `GET /me` | anyone | `{signed_in, email, name, admin, profile, kids:[profile], families:[{id,name}], login_url}` (signed out: `signed_in:false`, `login_url`) |
 | `GET /dashboard` | signed in | `{season, people:[{profile_id, name, avatar_url, kind, families:[name], ideas, status, ignored}], done, total}` |
 | `PUT /ignores/{profile_id}` | viewer | `{ignored}` |
-| `GET /profiles/{id}?view=owner\|giver` | viewer / editor | `{profile:{id,name,kind,note,avatar_url}, can_edit, items:[…]}` |
+| `GET /profiles/{id}?view=owner\|giver` | viewer / editor | `{profile:{id,name,kind,note,avatar_url}, can_edit, items:[…]}`; giver items add `claimed, claimed_by_me, claimed_by` (§6) |
 | `PATCH /profiles/{id}` | editor | name, note, avatar_url |
 | `POST /profiles` | signed in | create a kid `{name}`; creator becomes its first manager |
 | `DELETE /profiles/{id}` | kid manager | delete a kid (and its items) |
@@ -181,7 +194,7 @@ All JSON under `/wishlists/api`. Errors: `{"error": "<code>", "message": "<human
 | `GET/POST /profiles/{id}/review` | editor | §8 |
 | `POST /items/preview` | signed in | §9 |
 | `POST/DELETE /items/{id}/claim` | giver | §7 |
-| `GET/POST /shopping-list`, `PATCH/DELETE /claims/{id}` | giver | §7 |
+| `GET/POST /shopping-list`, `PATCH/DELETE /claims/{id}` | giver | §7; each line carries `giver_name` and `mine` |
 | `GET /join/{token}` | anyone | `{family:{name, members}, member: bool}`; 404 if unknown, disabled or archived |
 | `POST /join/{token}` | signed in | join (source `link`); idempotent |
 | `DELETE /families/{id}/membership` | member | leave (§6 claim cleanup) |

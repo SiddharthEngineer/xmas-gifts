@@ -71,7 +71,7 @@ null. A recipient's own view never changes: owner views carry no claim data. Tes
 - ShoppingList: on lines where `mine` is false, add a small "{giver_name}" tag next to the title.
 - Component tests for both labels.
 **Validate:** `scripts/validate.sh` → PASS.
-**Status:** ✅ 2026-12-07 (this commit)
+**Status:** ✅ 2026-12-07 (ba294fc)
 
 ### Task 4: docs
 **Runs:** unattended
@@ -84,7 +84,7 @@ null. A recipient's own view never changes: owner views carry no claim data. Tes
   inside it who receives the gift".
 - Set this plan's ROADMAP row.
 **Validate:** `scripts/validate.sh` → PASS.
-**Status:** ❌
+**Status:** ✅ 2026-12-07 (this commit)
 
 ## Validation
 - `scripts/validate.sh` passes, including `tests/test_spoilers.py` unchanged and the new shared-claim tests.
