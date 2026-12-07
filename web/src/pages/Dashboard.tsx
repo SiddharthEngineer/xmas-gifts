@@ -97,7 +97,7 @@ export default function Dashboard() {
         <div className="section-head">
           <h2 id="people-title">People</h2>
           <div className="filters">
-            <div className="segmented" role="group" aria-label="Filter by status">
+            <div className="segmented status-filter" role="group" aria-label="Filter by status">
               {FILTERS.map((f) => (
                 <button
                   key={f.value}

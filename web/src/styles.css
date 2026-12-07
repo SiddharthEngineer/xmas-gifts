@@ -271,6 +271,30 @@ h3 {
   color: #ffffff;
 }
 
+/* Phone width: the dashboard status filter shares one row; the family select goes below it. */
+@media (max-width: 480px) {
+  .filters {
+    width: 100%;
+  }
+
+  .status-filter {
+    display: flex;
+    flex-wrap: nowrap;
+    width: 100%;
+  }
+
+  .status-filter .segment {
+    flex: 1 1 auto;
+    padding: 0 10px;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+
+  .filters .select {
+    width: 100%;
+  }
+}
+
 .select {
   min-height: var(--tap);
   padding: 0 12px;
