@@ -7,12 +7,12 @@ import {
   useSensor,
   useSensors,
   type DragEndEvent,
+  type KeyboardCoordinateGetter,
 } from "@dnd-kit/core";
 import {
   arrayMove,
   rectSortingStrategy,
   SortableContext,
-  sortableKeyboardCoordinates,
   useSortable,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -45,6 +45,26 @@ function SortableCell({ id, label, children }: { id: number; label: string; chil
   );
 }
 
+const previousKeys = ["ArrowLeft", "ArrowUp"];
+const nextKeys = ["ArrowRight", "ArrowDown"];
+
+/**
+ * Keyboard moves in list order rather than by geometry: Left/Up go to the previous item, Right/Down to the next. The
+ * grid's first cell is the non-sortable `before` card, so spatial moves get stuck beside it.
+ */
+function listKeyboardCoordinates(ids: number[]): KeyboardCoordinateGetter {
+  return (event, { context: { active, over, droppableRects } }) => {
+    const step = previousKeys.includes(event.code) ? -1 : nextKeys.includes(event.code) ? 1 : 0;
+    if (!step || !active) return undefined;
+    event.preventDefault();
+    const from = ids.indexOf(Number(over?.id ?? active.id));
+    const target = from < 0 ? undefined : ids[from + step];
+    const rect = target === undefined ? undefined : droppableRects.get(target);
+    // Line the dragged card up with the target, so its centre sits on the target's centre.
+    return rect ? { x: rect.left, y: rect.top } : undefined;
+  };
+}
+
 /** A grid whose cells drag by their handle; `onReorder` gets the new full order of ids on drop. */
 export function SortableGrid<T extends { id: number; title: string }>({
   items,
@@ -57,12 +77,12 @@ export function SortableGrid<T extends { id: number; title: string }>({
   render: (item: T, handle: ReactNode) => ReactNode;
   onReorder: (ids: number[]) => void;
 }) {
+  const ids = items.map((i) => i.id);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(TouchSensor, { activationConstraint: { delay: 200, tolerance: 6 } }),
-    useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
+    useSensor(KeyboardSensor, { coordinateGetter: listKeyboardCoordinates(ids) }),
   );
-  const ids = items.map((i) => i.id);
 
   function onDragEnd({ active, over }: DragEndEvent) {
     if (!over || active.id === over.id) return;
