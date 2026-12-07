@@ -46,7 +46,7 @@ the `Dashboard` chip from `AdminFamilies.tsx` and the `View as giver` link from 
 the `h1` in document order. A component test checks the link's text and target. If an editor test exists or is cheap to
 add next to these, assert that "View as giver" is gone; otherwise state that in the PR.
 **Validate:** `cd web && npm test` → the new tests pass; `scripts/validate.sh` → PASS.
-**Status:** ❌
+**Status:** ✅ 2026-12-07, this commit
 
 ### Task 3: docs
 **Runs:** unattended
