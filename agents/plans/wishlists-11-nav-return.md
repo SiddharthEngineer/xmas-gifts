@@ -37,7 +37,7 @@ quiet text link in the accent colour (no pill), with a 44 px tall tap area and n
 the `Dashboard` chip from `AdminFamilies.tsx` and the `View as giver` link from `Editor.tsx`. Leave the error states'
 "Back to the dashboard" buttons alone.
 **Validate:** `scripts/validate.sh` → PASS.
-**Status:** ❌
+**Status:** ✅ 2026-12-07, this commit
 
 ### Task 2: tests
 **Runs:** unattended

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api, errorMessage, type AdminOverview as Overview, type AdminOverviewProfile } from "../api";
 import { ErrorState, Loading } from "../components/States";
+import BackToDashboard from "../components/BackToDashboard";
 
 /** People with no ideas yet first, then by name. */
 export function sortOverview(profiles: AdminOverviewProfile[]): AdminOverviewProfile[] {
@@ -32,6 +33,7 @@ export default function AdminOverview() {
 
   return (
     <main className="page admin">
+      <BackToDashboard />
       <header className="section-head">
         <h1>Overview {data.season}</h1>
         <nav className="chips">

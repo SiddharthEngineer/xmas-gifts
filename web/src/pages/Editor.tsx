@@ -11,6 +11,7 @@ import { SortableGrid } from "../components/SortableGrid";
 import { Card, ErrorState, Loading } from "../components/States";
 import { Toast, useToast } from "../components/Toast";
 import { useMe } from "../me";
+import BackToDashboard from "../components/BackToDashboard";
 
 function NoteEditor({ profile, onSaved }: { profile: Profile; onSaved: (p: Profile) => void }) {
   const [note, setNote] = useState(profile.note ?? "");
@@ -167,14 +168,12 @@ export default function Editor() {
 
   return (
     <main className="page editor">
+      <BackToDashboard />
       <header className="wishlist-head">
         <div className="wishlist-title">
           <h1>{profile.kind === "kid" ? `${profile.name}'s wishlist` : "My wishlist"}</h1>
           <ListSwitcher me={me} current={profile} />
         </div>
-        <Link className="button" to={`/p/${profile.id}`}>
-          View as giver
-        </Link>
       </header>
 
       <NoteEditor key={profile.id} profile={profile} onSaved={(p) => setData((d) => d && { ...d, profile: p })} />
