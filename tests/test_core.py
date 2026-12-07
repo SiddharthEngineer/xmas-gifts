@@ -183,6 +183,25 @@ def test_spa_served_when_built(tmp_path):
         assert c.get("/wishlists/api/health").json() == {"ok": True}
 
 
+def test_spa_shell_is_not_cached(tmp_path):
+    """The shell must revalidate: a cached copy hides nginx's "No access" page and outlives a deploy's assets."""
+    from app.config import Settings
+    from app.main import create_app
+
+    dist = tmp_path / "dist"
+    (dist / "assets").mkdir(parents=True)
+    (dist / "index.html").write_text("<div id=root></div>")
+    (dist / "favicon.svg").write_text("<svg/>")
+    (dist / "assets" / "app-abc123.js").write_text("console.log(1)")
+    app = create_app(Settings(database_url=f"sqlite:///{tmp_path / 'spa.db'}"), web_dist=dist)
+    with TestClient(app) as c:
+        for path in ("/wishlists/", "/wishlists/p/1", "/wishlists/favicon.svg"):
+            r = c.get(path)
+            assert r.status_code == 200 and r.headers.get("cache-control") == "no-cache", path
+        r = c.get("/wishlists/assets/app-abc123.js")
+        assert r.status_code == 200 and "no-cache" not in r.headers.get("cache-control", "")
+
+
 def test_long_header_name_is_trimmed(client, headers):
     body = client.get("/wishlists/api/me", headers=headers("long@example.com", name="x" * 500)).json()
     assert len(body["profile"]["name"]) == 200
