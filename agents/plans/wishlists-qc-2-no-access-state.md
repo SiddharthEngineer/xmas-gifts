@@ -1,5 +1,5 @@
 # Plan: Show "No access" when the site refuses the Wishlists API
-**Status:** ❌ Not started
+**Status:** ✅ Done 2026-12-07
 **Risk:** review (changes the app's top-level gate)
 **Queue:** yes
 
@@ -30,7 +30,7 @@ Wishlists. Ask an admin.", and no Retry button. In `Gate`, when `error?.status =
 Leave every other error on `ErrorState`. Tests (write first): `/me` → 403 `{"error":"forbidden"}` renders "No access" and no
 "Retry". `/me` → 500 still renders the Retry button.
 **Validate:** `scripts/validate.sh` → PASS (web test includes the new cases).
-**Status:** ❌
+**Status:** ✅ 2026-12-07 (844dff3)
 
 ## Validation
 - `scripts/validate.sh` passes.

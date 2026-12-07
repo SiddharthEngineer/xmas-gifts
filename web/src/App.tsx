@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { BrowserRouter, Link, Route, Routes, useLocation } from "react-router-dom";
-import { Card, ErrorState, Loading, NoFamily, SignedOut } from "./components/States";
+import { Card, ErrorState, Loading, NoAccess, NoFamily, SignedOut } from "./components/States";
 import { MeProvider, useMe } from "./me";
 import AdminFamilies from "./pages/AdminFamilies";
 import AdminFamily from "./pages/AdminFamily";
@@ -9,6 +9,9 @@ import Dashboard from "./pages/Dashboard";
 import Editor from "./pages/Editor";
 import Join from "./pages/Join";
 import Wishlist from "./pages/Wishlist";
+
+/** The site's sign-in page (the API's default `login_url`), for when /me itself answers 401. */
+const DEFAULT_LOGIN_URL = "/auth/login";
 
 function NotFound() {
   return (
@@ -27,14 +30,20 @@ function AdminOnly({ children }: { children: ReactNode }) {
   return me?.admin ? <>{children}</> : <NotFound />;
 }
 
-/** Signed out → SignedOut; signed in with no family and no kids → NoFamily, except where those screens don't apply. */
+/** /me refused → NoAccess (403) or SignedOut (401); signed out → SignedOut; signed in with no family and no kids → NoFamily, except where those screens don't apply. */
 function Gate({ children }: { children: ReactNode }) {
   const { me, error, reload } = useMe();
   const { pathname } = useLocation();
   // The join page explains itself to signed-out visitors and to people with no family yet (§11 item 5).
   const onJoin = pathname.startsWith("/join/");
 
-  if (me === null) return error ? <ErrorState message={error.message} onRetry={reload} /> : <Loading />;
+  if (me === null) {
+    if (!error) return <Loading />;
+    // The site's own check refused /me: 403 for a signed-in visitor it gives no access, 401 when signed out.
+    if (error.status === 403) return <NoAccess />;
+    if (error.status === 401) return <SignedOut loginUrl={DEFAULT_LOGIN_URL} />;
+    return <ErrorState message={error.message} onRetry={reload} />;
+  }
   if (onJoin) return <>{children}</>;
   if (!me.signed_in) return <SignedOut loginUrl={me.login_url} />;
   const onAdmin = pathname === "/admin" || pathname.startsWith("/admin/");
