@@ -247,7 +247,7 @@ export default function AdminFamily() {
           <label className="field">
             Add by email
             <textarea
-              className="textarea"
+              className="input textarea"
               rows={3}
               placeholder={"ana@example.com, ben@example.com"}
               value={emails}
