@@ -25,6 +25,7 @@ Status: ⏳ queued · 🔄 in progress · 🟡 code done, user steps pending · 
 | QC4 | Admin members table without mid-word breaks at 390 px (browser QC, finding 4) | [wishlists-qc-4-admin-table-390](plans/wishlists-qc-4-admin-table-390.md) | review | 🔄 PR open | W10 |
 | QC5 | Keyboard reorder in list order, announcements that name the gifts (browser QC, finding 5) | [wishlists-qc-5-keyboard-reorder](plans/wishlists-qc-5-keyboard-reorder.md) | review | 🔄 PR open | W10 |
 | QC6 | Keyboard reorder that moves the right way when the page is scrolled (browser QC round 2, finding 1) | [wishlists-qc-6-keyboard-reorder-scroll](plans/wishlists-qc-6-keyboard-reorder-scroll.md) | review | 🔄 PR open | QC5 |
+| QC7 | Full-width "Add by email" box on the admin family page (browser QC round 2, finding 2) | [wishlists-qc-7-add-by-email-field](plans/wishlists-qc-7-add-by-email-field.md) | review | 🔄 PR open | W10 |
 
 Then engineerfamily's `wishlists-1-service` and `wishlists-2-route` deploy it to preprod (tracked in engineerfamily's ROADMAP).
 

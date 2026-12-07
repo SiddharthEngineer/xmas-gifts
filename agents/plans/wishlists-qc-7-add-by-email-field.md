@@ -1,5 +1,5 @@
 # Plan: Full-width "Add by email" box on the admin family page
-**Status:** 📝 Ready
+**Status:** ✅ Done (2026-12-07)
 **Risk:** review (UI change)
 **Queue:** yes
 
