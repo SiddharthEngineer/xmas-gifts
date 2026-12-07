@@ -18,7 +18,7 @@ function owner(id: number, extra: Partial<OwnerItem> = {}): OwnerItem {
 }
 
 function giver(id: number, extra: Partial<GiverItem> = {}): GiverItem {
-  return { ...owner(id), claimed: false, claimed_by_me: false, ...extra };
+  return { ...owner(id), claimed: false, claimed_by_me: false, claimed_by: null, ...extra };
 }
 
 type Handler = (method: string, path: string, body: unknown) => [number, unknown] | undefined;

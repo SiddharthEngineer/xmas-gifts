@@ -60,7 +60,7 @@ null. A recipient's own view never changes: owner views carry no claim data. Tes
   - A household member's status for C reflects A's claim.
   - For people without a nuclear family, every existing test passes unchanged.
 **Validate:** the pytest command → all pass.
-**Status:** ✅ 2026-12-07 (this commit)
+**Status:** ✅ 2026-12-07 (6ae1866)
 
 ### Task 3: UI
 **Runs:** unattended
@@ -71,7 +71,7 @@ null. A recipient's own view never changes: owner views carry no claim data. Tes
 - ShoppingList: on lines where `mine` is false, add a small "{giver_name}" tag next to the title.
 - Component tests for both labels.
 **Validate:** `scripts/validate.sh` → PASS.
-**Status:** ❌
+**Status:** ✅ 2026-12-07 (this commit)
 
 ### Task 4: docs
 **Runs:** unattended

@@ -169,6 +169,7 @@ function RecipientGroup({
                   <span className="card-title">{c.title}</span>
                 )}
                 <span className="tags">
+                  {!c.mine && <span className="tag">{c.giver_name}</span>}
                   {c.item_removed && <span className="tag tag-warn">Removed from their list</span>}
                   {c.item_edited && !c.item_removed && <span className="tag tag-warn">Edited since you claimed</span>}
                 </span>
