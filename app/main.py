@@ -21,7 +21,8 @@ from . import families as families_api
 from . import items as items_api
 from . import preview as preview_api
 from . import profiles as profiles_api
-from .db import families, make_engine, memberships, migrate, profile_managers, profiles
+from .db import families, make_engine, memberships, migrate, profiles
+from .visibility import managed_kid_ids
 
 WEB_DIST = Path(__file__).resolve().parent.parent / "web" / "dist"
 WRITE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
@@ -56,8 +57,7 @@ def me(request: Request, user: User | None = Depends(optional_user)) -> dict:
         profile = conn.execute(sa.select(profiles).where(profiles.c.id == user.profile_id)).mappings().one()
         kids = conn.execute(
             sa.select(profiles)
-            .join(profile_managers, profile_managers.c.profile_id == profiles.c.id)
-            .where(profile_managers.c.user_id == user.id, profiles.c.kind == "kid")
+            .where(profiles.c.id.in_(managed_kid_ids(conn, user.id)))
             .order_by(profiles.c.display_name, profiles.c.id)
         ).mappings().all()
         fams = conn.execute(

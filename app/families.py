@@ -11,8 +11,8 @@ from sqlalchemy.engine import Connection
 from sqlalchemy.exc import IntegrityError
 
 from .auth import User, current_user, optional_user
-from .db import claims, families, memberships, now_iso, profile_managers, profiles
-from .visibility import can_view
+from .db import claims, families, memberships, now_iso, profiles
+from .visibility import can_view, managed_kid_ids
 
 JOIN_LIMIT = 10
 JOIN_WINDOW_S = 60.0
@@ -29,7 +29,7 @@ def drop_unviewable_claims(conn: Connection, user_id: int) -> None:
     stay. Returns nothing: a count would tell the user that their own list had claims."""
     unpurchased = (claims.c.closed.is_(False), claims.c.purchased_at.is_(None))
     own = sa.select(profiles.c.id).where(profiles.c.user_id == user_id)
-    managed = sa.select(profile_managers.c.profile_id).where(profile_managers.c.user_id == user_id)
+    managed = list(managed_kid_ids(conn, user_id))
     pairs = conn.execute(
         sa.select(claims.c.giver_id, claims.c.recipient_profile_id)
         .where(

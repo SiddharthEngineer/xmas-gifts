@@ -60,7 +60,7 @@ migrates a DB created at version 1 to version 2, and migrating twice is a no-op.
   they leave the nuclear family. Extended-family members see the kid on the dashboard through either route. A stranger
   still gets 404.
 **Validate:** the pytest command above → all pass, including `tests/test_visibility.py` unchanged.
-**Status:** ❌
+**Status:** ✅ 2026-12-07 (this commit)
 
 ### Task 3: admin API and page
 **Runs:** unattended

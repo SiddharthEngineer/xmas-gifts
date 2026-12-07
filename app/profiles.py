@@ -141,13 +141,15 @@ def create_kid(body: ProfileIn, request: Request, user: User = Depends(current_u
 @router.delete("/profiles/{profile_id}")
 def delete_kid(profile_id: int, request: Request, user: User = Depends(current_user)) -> dict:
     """Soft delete (decision 1): the items become `deleted` so givers' shopping lists can say they went away, and the
-    manager rows go, so nobody can view or edit the kid any more. The row and its claims stay (§7 lets a giver drop
+    manager rows go (and the kid leaves its nuclear family), so nobody can view or edit the kid any more. The row and its claims stay (§7 lets a giver drop
     a claim whose item was removed)."""
     with request.app.state.engine.begin() as conn:
         _kid_for_manager(conn, user, profile_id)
         conn.execute(items.update().where(items.c.profile_id == profile_id, items.c.status != "deleted")
                      .values(status="deleted"))
         conn.execute(profile_managers.delete().where(profile_managers.c.profile_id == profile_id))
+        # Out of its nuclear family too, or its household would still manage (and so revive) it.
+        conn.execute(profiles.update().where(profiles.c.id == profile_id).values(nuclear_family_id=None))
     return {"deleted": profile_id}
 
 
