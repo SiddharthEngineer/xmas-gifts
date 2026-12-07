@@ -1,5 +1,5 @@
 # Plan: Keyboard reorder that moves in every direction and names the gifts
-**Status:** 🔄 In progress
+**Status:** ✅ Code done 2026-12-07 (human test steps pending on preprod)
 **Risk:** review (changes drag-and-drop behaviour)
 **Queue:** yes
 

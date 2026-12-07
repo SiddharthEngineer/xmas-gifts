@@ -23,6 +23,7 @@ Status: ⏳ queued · 🔄 in progress · 🟡 code done, user steps pending · 
 | QC2 | Show "No access" when the site refuses `/me` with 403 (browser QC of v1.7.8, finding 2) | [wishlists-qc-2-no-access-state](plans/wishlists-qc-2-no-access-state.md) | review | 🔄 PR open | W10 |
 | QC3 | Keep the dashboard status filter on one row at 390 px (browser QC, finding 3) | [wishlists-qc-3-filter-pills-390](plans/wishlists-qc-3-filter-pills-390.md) | review | 🔄 PR open | W10 |
 | QC4 | Admin members table without mid-word breaks at 390 px (browser QC, finding 4) | [wishlists-qc-4-admin-table-390](plans/wishlists-qc-4-admin-table-390.md) | review | 🔄 PR open | W10 |
+| QC5 | Keyboard reorder in list order, announcements that name the gifts (browser QC, finding 5) | [wishlists-qc-5-keyboard-reorder](plans/wishlists-qc-5-keyboard-reorder.md) | review | 🔄 PR open | W10 |
 
 Then engineerfamily's `wishlists-1-service` and `wishlists-2-route` deploy it to preprod (tracked in engineerfamily's ROADMAP).
 
