@@ -55,6 +55,27 @@ def household_profile_ids(conn: Connection, user_id: int) -> set[int]:
     return people | set(kids)
 
 
+def shared_with_me(conn: Connection, user_id: int, giver_id: int, recipient_profile_id: int) -> bool:
+    """Whether a claim by `giver_id` for `recipient_profile_id` is the user's to see and work on (design.md §6, §7): their
+    own, or their household's for someone outside the household. A claim for someone inside it stays its giver's."""
+    if giver_id == user_id:
+        return True
+    return giver_id in household_user_ids(conn, user_id) and \
+        recipient_profile_id not in household_profile_ids(conn, user_id)
+
+
+def shared_giver_filter(conn: Connection, user_id: int) -> tuple[set[int], set[int]]:
+    """`shared_with_me` for lists: (giver ids, excluded recipient ids). A claim is shared when its giver is the user, or
+    its giver is in the first set and its recipient isn't in the second."""
+    return household_user_ids(conn, user_id), household_profile_ids(conn, user_id)
+
+
+def shared_claims_clause(conn: Connection, user_id: int, giver_col, recipient_col):
+    """`shared_giver_filter` as a SQL condition over a claim's giver and recipient columns."""
+    givers, excluded = shared_giver_filter(conn, user_id)
+    return sa.or_(giver_col == user_id, sa.and_(giver_col.in_(givers), recipient_col.not_in(excluded)))
+
+
 def _managed_kids_query(user_id: int):
     """Ids of the kids the user manages: a manager row for them, or the kid is in the user's nuclear family."""
     by_row = sa.select(profile_managers.c.profile_id).where(profile_managers.c.user_id == user_id)

@@ -222,7 +222,8 @@ def test_giver_view_shows_claimed_flags_without_identity(app, client, headers, w
     assert [(i["title"], i["claimed"], i["claimed_by_me"]) for i in body["items"]] == [
         ("C", False, False), ("D", False, False), ("A", True, True), ("B", True, False)]
     assert all(set(i) == {"id", "title", "description", "url", "price_cents", "currency", "image_url", "quantity",
-                          "most_wanted", "position", "edited_at", "claimed", "claimed_by_me"} for i in body["items"])
+                          "most_wanted", "position", "edited_at", "claimed", "claimed_by_me", "claimed_by"}
+               and i["claimed_by"] is None for i in body["items"])
     assert "cat" not in r.text and "giver" not in r.text
 
 

@@ -1,8 +1,9 @@
 """Wishlist items and their two serializations (design.md §6, §10).
 
 The owner view goes to editors and carries no claim information of any kind, ordered by position only. The giver view
-adds `claimed` / `claimed_by_me` (never who claimed) and sorts unclaimed first. Only `active` items of the current
-season are ever listed.
+adds `claimed` / `claimed_by_me` and sorts unclaimed first. `claimed_by_me` means the claim is shared with the viewer
+(their own, or their nuclear family's for someone outside it, `visibility.shared_with_me`), and `claimed_by` names the
+claimer only then and only when it isn't the viewer. Only `active` items of the current season are ever listed.
 """
 
 from typing import Annotated
@@ -14,9 +15,9 @@ from pydantic import BaseModel, Field, StringConstraints, field_validator
 from sqlalchemy.engine import Connection
 
 from .auth import User, current_user
-from .db import claims, items, now_iso
+from .db import claims, items, now_iso, users
 from .seasons import current_season
-from .visibility import can_edit, require_edit
+from .visibility import can_edit, require_edit, shared_giver_filter
 
 router = APIRouter(prefix="/wishlists/api")
 
@@ -49,10 +50,11 @@ def owner_item(row) -> dict:
     return out
 
 
-def giver_item(row, claim_state: tuple[bool, bool]) -> dict:
-    """`claim_state` is (claimed, claimed_by_me)."""
+def giver_item(row, claim_state: tuple[bool, bool], claimed_by: str | None = None) -> dict:
+    """`claim_state` is (claimed, claimed_by_me); `claimed_by` is the claimer's name on a claim shared by someone else."""
     claimed, claimed_by_me = claim_state
-    return {**owner_item(row), "claimed": claimed, "claimed_by_me": claimed_by_me}
+    return {**owner_item(row), "claimed": claimed, "claimed_by_me": claimed_by_me,
+            "claimed_by": claimed_by if claimed_by_me else None}
 
 
 def _active_rows(conn: Connection, profile_id: int, season: int):
@@ -69,11 +71,24 @@ def owner_items(conn: Connection, profile_id: int, season: int) -> list[dict]:
 
 def giver_items(conn: Connection, profile_id: int, season: int, user_id: int) -> list[dict]:
     rows = _active_rows(conn, profile_id, season)
-    open_claims = dict(conn.execute(
-        sa.select(claims.c.item_id, claims.c.giver_id)
-        .where(claims.c.item_id.in_([r["id"] for r in rows]), claims.c.closed.is_(False))
-    ).all())
-    out = [giver_item(r, (r["id"] in open_claims, open_claims.get(r["id"]) == user_id)) for r in rows]
+    open_claims = {c.item_id: c for c in conn.execute(
+        sa.select(claims.c.item_id, claims.c.giver_id, users.c.display_name)
+        .join(users, users.c.id == claims.c.giver_id)
+        .where(claims.c.item_id.in_([r["id"] for r in rows]), claims.c.closed.is_(False)))}
+    givers, excluded = shared_giver_filter(conn, user_id)
+    shared = profile_id not in excluded
+
+    def state(item_id: int) -> tuple[tuple[bool, bool], str | None]:
+        c = open_claims.get(item_id)
+        if c is None:
+            return (False, False), None
+        if c.giver_id == user_id:
+            return (True, True), None
+        if shared and c.giver_id in givers:
+            return (True, True), c.display_name
+        return (True, False), None
+
+    out = [giver_item(r, *state(r["id"])) for r in rows]
     # Rows are already in position order and sort() is stable.
     out.sort(key=lambda i: i["claimed"])
     return out
