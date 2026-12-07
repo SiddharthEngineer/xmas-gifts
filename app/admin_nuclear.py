@@ -1,0 +1,189 @@
+"""Admin API for nuclear families (design.md §5, §10 `/admin/nuclear-families*`). Every route needs the admin; none
+returns claims (§6).
+
+A nuclear family is a household: its adults (`nuclear_members`, one nuclear family per email) manage its kids
+(`profiles.nuclear_family_id`) alongside each kid's own parents (`profile_managers`). A kid always keeps at least one
+parent row, so taking it out of its household (or deleting the household) never leaves it unmanaged.
+"""
+
+import sqlalchemy as sa
+from fastapi import APIRouter, Depends, HTTPException, Request
+from pydantic import BaseModel
+from sqlalchemy.engine import Connection
+
+from .admin import EMAIL_RE, MembersIn, Name
+from .admin_kids import _live_kid
+from .auth import normalize_email, require_admin
+from .db import nuclear_families, nuclear_members, now_iso, profile_managers, profiles, users
+from .families import drop_unviewable_claims
+from .profiles import drop_unviewable_kid_claims
+
+router = APIRouter(prefix="/wishlists/api/admin", dependencies=[Depends(require_admin)])
+
+NOT_FOUND = {"error": "not_found", "message": "No such nuclear family."}
+
+
+class NuclearIn(BaseModel):
+    name: Name
+
+
+def _nuclear(conn: Connection, nf_id: int):
+    row = conn.execute(sa.select(nuclear_families).where(nuclear_families.c.id == nf_id)).mappings().first()
+    if row is None:
+        raise HTTPException(404, detail=NOT_FOUND)
+    return row
+
+
+def _kid_ids(conn: Connection, nf_id: int) -> list[int]:
+    return list(conn.execute(sa.select(profiles.c.id).where(
+        profiles.c.kind == "kid", profiles.c.nuclear_family_id == nf_id)).scalars())
+
+
+def _member_user_ids(conn: Connection, nf_id: int) -> list[int]:
+    return list(conn.execute(sa.select(nuclear_members.c.user_id).where(
+        nuclear_members.c.nuclear_family_id == nf_id, nuclear_members.c.user_id.is_not(None))).scalars())
+
+
+def _cleanup(conn: Connection, user_ids, kid_ids) -> None:
+    """§6 after a household shrank: drop the open, unpurchased claims whose giver can no longer view the recipient."""
+    for user_id in user_ids:
+        drop_unviewable_claims(conn, user_id)
+    for kid_id in kid_ids:
+        drop_unviewable_kid_claims(conn, kid_id)
+
+
+def _json(conn: Connection, row) -> dict:
+    members = conn.execute(
+        sa.select(nuclear_members.c.email, nuclear_members.c.user_id, users.c.display_name,
+                  profiles.c.display_name.label("profile_name"))
+        .outerjoin(users, users.c.id == nuclear_members.c.user_id)
+        .outerjoin(profiles, profiles.c.user_id == nuclear_members.c.user_id)
+        .where(nuclear_members.c.nuclear_family_id == row["id"])
+        .order_by(nuclear_members.c.email)
+    ).mappings().all()
+    kids = conn.execute(
+        sa.select(profiles.c.id, profiles.c.display_name)
+        .where(profiles.c.kind == "kid", profiles.c.nuclear_family_id == row["id"])
+        .order_by(profiles.c.display_name, profiles.c.id)
+    ).all()
+    return {
+        "id": row["id"],
+        "name": row["name"],
+        "members": [{"email": m["email"], "name": m["profile_name"] or m["display_name"],
+                     "signed_in": m["user_id"] is not None} for m in members],
+        "kids": [{"id": kid_id, "name": name} for kid_id, name in kids],
+    }
+
+
+@router.get("/nuclear-families")
+def list_nuclear(request: Request) -> list[dict]:
+    with request.app.state.engine.connect() as conn:
+        rows = conn.execute(
+            sa.select(nuclear_families).order_by(nuclear_families.c.name, nuclear_families.c.id)).mappings().all()
+        return [_json(conn, row) for row in rows]
+
+
+@router.post("/nuclear-families", status_code=201)
+def create_nuclear(body: NuclearIn, request: Request) -> dict:
+    with request.app.state.engine.begin() as conn:
+        nf_id = conn.execute(nuclear_families.insert().values(
+            name=body.name, created_at=now_iso())).inserted_primary_key[0]
+        return _json(conn, _nuclear(conn, nf_id))
+
+
+@router.patch("/nuclear-families/{nf_id}")
+def rename_nuclear(nf_id: int, body: NuclearIn, request: Request) -> dict:
+    with request.app.state.engine.begin() as conn:
+        _nuclear(conn, nf_id)
+        conn.execute(nuclear_families.update().where(nuclear_families.c.id == nf_id).values(name=body.name))
+        return _json(conn, _nuclear(conn, nf_id))
+
+
+@router.delete("/nuclear-families/{nf_id}")
+def delete_nuclear(nf_id: int, request: Request) -> dict:
+    """Its kids keep their own parent rows and leave the household; its members are free to join another."""
+    with request.app.state.engine.begin() as conn:
+        _nuclear(conn, nf_id)
+        kid_ids, user_ids = _kid_ids(conn, nf_id), _member_user_ids(conn, nf_id)
+        # Explicit rather than relying on ON DELETE, so it doesn't depend on sqlite's foreign_keys pragma.
+        conn.execute(profiles.update().where(profiles.c.nuclear_family_id == nf_id).values(nuclear_family_id=None))
+        conn.execute(nuclear_members.delete().where(nuclear_members.c.nuclear_family_id == nf_id))
+        conn.execute(nuclear_families.delete().where(nuclear_families.c.id == nf_id))
+        _cleanup(conn, user_ids, kid_ids)
+    return {"deleted": nf_id}
+
+
+@router.post("/nuclear-families/{nf_id}/members")
+def add_members(nf_id: int, body: MembersIn, request: Request) -> dict:
+    """Add adults by email (pending until they sign in). An email already in another nuclear family is reported under
+    `elsewhere` and not moved: the admin removes it there first."""
+    added: list[str] = []
+    skipped: list[str] = []
+    invalid: list[str] = []
+    elsewhere: list[str] = []
+    with request.app.state.engine.begin() as conn:
+        _nuclear(conn, nf_id)
+        for raw in body.emails:
+            email = normalize_email(raw)
+            if not email:
+                continue
+            if len(email) > 320 or not EMAIL_RE.match(email):
+                invalid.append(raw.strip())
+                continue
+            current = conn.execute(sa.select(nuclear_members.c.nuclear_family_id)
+                                   .where(nuclear_members.c.email == email)).first()
+            if current is not None:
+                (skipped if current[0] == nf_id else elsewhere).append(email)
+                continue
+            user_id = conn.execute(sa.select(users.c.id).where(users.c.email == email)).scalar()
+            conn.execute(nuclear_members.insert().values(
+                nuclear_family_id=nf_id, email=email, user_id=user_id, added_at=now_iso()))
+            added.append(email)
+    return {"added": added, "skipped": skipped, "invalid": invalid, "elsewhere": elsewhere}
+
+
+@router.delete("/nuclear-families/{nf_id}/members/{email}")
+def remove_member(nf_id: int, email: str, request: Request) -> dict:
+    email = normalize_email(email)
+    with request.app.state.engine.begin() as conn:
+        _nuclear(conn, nf_id)
+        row = conn.execute(sa.select(nuclear_members.c.user_id).where(
+            nuclear_members.c.nuclear_family_id == nf_id, nuclear_members.c.email == email)).first()
+        if row is None:
+            raise HTTPException(404, detail={"error": "not_found", "message": "Not in this nuclear family."})
+        conn.execute(nuclear_members.delete().where(nuclear_members.c.email == email))
+        _cleanup(conn, [row[0]] if row[0] is not None else [], _kid_ids(conn, nf_id))
+        return _json(conn, _nuclear(conn, nf_id))
+
+
+@router.put("/nuclear-families/{nf_id}/kids/{kid_id}")
+def put_kid(nf_id: int, kid_id: int, request: Request) -> dict:
+    """Put a live kid in this nuclear family, moving it out of any other."""
+    with request.app.state.engine.begin() as conn:
+        _nuclear(conn, nf_id)
+        previous = _live_kid(conn, kid_id)["nuclear_family_id"]
+        conn.execute(profiles.update().where(profiles.c.id == kid_id).values(nuclear_family_id=nf_id))
+        if previous is not None and previous != nf_id:
+            drop_unviewable_kid_claims(conn, kid_id)
+        return _json(conn, _nuclear(conn, nf_id))
+
+
+@router.delete("/nuclear-families/{nf_id}/kids/{kid_id}")
+def remove_kid(nf_id: int, kid_id: int, request: Request) -> dict:
+    """Take a kid out; refused (409 `no_parent`) if it has no parent row of its own, since it would then be unmanaged."""
+    with request.app.state.engine.begin() as conn:
+        _nuclear(conn, nf_id)
+        # Lock the kid so a concurrent parent removal can't race the check below (no-op on sqlite).
+        found = conn.execute(sa.select(profiles.c.id).where(
+            profiles.c.id == kid_id, profiles.c.kind == "kid", profiles.c.nuclear_family_id == nf_id)
+            .with_for_update()).first()
+        if found is None:
+            raise HTTPException(404, detail={"error": "not_found", "message": "That kid isn't in this nuclear family."})
+        has_parent = conn.execute(sa.select(profile_managers.c.email)
+                                  .where(profile_managers.c.profile_id == kid_id).limit(1)).first()
+        if has_parent is None:
+            raise HTTPException(409, detail={"error": "no_parent",
+                                              "message": "Give this kid a parent before taking it out."})
+        conn.execute(profiles.update().where(profiles.c.id == kid_id).values(nuclear_family_id=None))
+        drop_unviewable_kid_claims(conn, kid_id)
+        return _json(conn, _nuclear(conn, nf_id))

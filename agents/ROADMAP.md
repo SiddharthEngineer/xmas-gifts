@@ -28,7 +28,7 @@ Status: ⏳ queued · 🔄 in progress · 🟡 code done, user steps pending · 
 | QC7 | Full-width "Add by email" box on the admin family page (browser QC round 2, finding 2) | [wishlists-qc-7-add-by-email-field](plans/wishlists-qc-7-add-by-email-field.md) | review | 🔄 PR open | W10 |
 | W11 | "← Return to Dashboard" on every inner page; drop "View as giver" | [wishlists-11-nav-return](plans/wishlists-11-nav-return.md) | review | 🔄 PR open | - |
 | W12 | Admin adds kids and chooses their parents (Admin → Kids) | [wishlists-12-admin-kids](plans/wishlists-12-admin-kids.md) | review | 🔄 PR open | - |
-| W13 | Nuclear families 1/2: data, kid management, admin page | [wishlists-13-nuclear-1-admin](plans/wishlists-13-nuclear-1-admin.md) | review | ⏳ | W12 |
+| W13 | Nuclear families 1/2: data, kid management, admin page | [wishlists-13-nuclear-1-admin](plans/wishlists-13-nuclear-1-admin.md) | review | 🔄 PR open | W12 |
 | W14 | Nuclear families 2/2: shared claims, shopping list and status | [wishlists-14-nuclear-2-shared-claims](plans/wishlists-14-nuclear-2-shared-claims.md) | review | ⏳ | W13 |
 
 Then engineerfamily's `wishlists-1-service` and `wishlists-2-route` deploy it to preprod (tracked in engineerfamily's ROADMAP).

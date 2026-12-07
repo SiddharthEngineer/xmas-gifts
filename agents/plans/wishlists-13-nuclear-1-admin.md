@@ -1,5 +1,5 @@
 # Plan: Nuclear families, part 1: data, kid management and the admin page
-**Status:** ❌ Not started
+**Status:** ✅ Done (2026-12-07)
 **Risk:** review (schema migration, and changes to who can edit a kid)
 **Queue:** yes
 **Depends on:** wishlists-12-admin-kids
@@ -39,7 +39,7 @@ the v1.7.9 prod release (2026-12-07).
 - Append `_m002_nuclear_families` as described in Context. Link pending `nuclear_members` rows on sign-in.
 **Validate:** `uv run --no-project --python 3.12 --with-requirements requirements.txt pytest -q` → all pass. A test
 migrates a DB created at version 1 to version 2, and migrating twice is a no-op.
-**Status:** ❌
+**Status:** ✅ 2026-12-07 (this commit)
 
 ### Task 2: kid management and visibility
 **Runs:** unattended
@@ -60,7 +60,7 @@ migrates a DB created at version 1 to version 2, and migrating twice is a no-op.
   they leave the nuclear family. Extended-family members see the kid on the dashboard through either route. A stranger
   still gets 404.
 **Validate:** the pytest command above → all pass, including `tests/test_visibility.py` unchanged.
-**Status:** ❌
+**Status:** ✅ 2026-12-07 (this commit)
 
 ### Task 3: admin API and page
 **Runs:** unattended
@@ -83,7 +83,7 @@ files):
 - Add API tests to `tests/test_nuclear.py`: the one-nuclear-family rule (`elsewhere`), moving a kid, the `no_parent`
   409, and a non-admin 403.
 **Validate:** the pytest command → all pass; `scripts/validate.sh` → PASS.
-**Status:** ❌
+**Status:** ✅ 2026-12-07 (this commit)
 
 ### Task 4: docs
 **Runs:** unattended
@@ -91,7 +91,7 @@ files):
 **What:** §4 adds the two tables and the column. §5 explains extended vs nuclear families and the kid rule. §10 adds the
 routes, and §11.4 the page. Set this plan's ROADMAP row.
 **Validate:** `scripts/validate.sh` → PASS.
-**Status:** ❌
+**Status:** ✅ 2026-12-07 (this commit)
 
 ## Validation
 - `scripts/validate.sh` passes, including the migration test.

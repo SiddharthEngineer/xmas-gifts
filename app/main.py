@@ -15,13 +15,15 @@ from .auth import User, optional_user
 from .config import Settings, get_settings
 from . import admin as admin_api
 from . import admin_kids as admin_kids_api
+from . import admin_nuclear as admin_nuclear_api
 from . import claims as claims_api
 from . import dashboard as dashboard_api
 from . import families as families_api
 from . import items as items_api
 from . import preview as preview_api
 from . import profiles as profiles_api
-from .db import families, make_engine, memberships, migrate, profile_managers, profiles
+from .db import families, make_engine, memberships, migrate, profiles
+from .visibility import managed_kid_ids
 
 WEB_DIST = Path(__file__).resolve().parent.parent / "web" / "dist"
 WRITE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
@@ -56,8 +58,7 @@ def me(request: Request, user: User | None = Depends(optional_user)) -> dict:
         profile = conn.execute(sa.select(profiles).where(profiles.c.id == user.profile_id)).mappings().one()
         kids = conn.execute(
             sa.select(profiles)
-            .join(profile_managers, profile_managers.c.profile_id == profiles.c.id)
-            .where(profile_managers.c.user_id == user.id, profiles.c.kind == "kid")
+            .where(profiles.c.id.in_(managed_kid_ids(conn, user.id)))
             .order_by(profiles.c.display_name, profiles.c.id)
         ).mappings().all()
         fams = conn.execute(
@@ -174,6 +175,7 @@ def create_app(settings: Settings | None = None, web_dist: Path | None = None) -
     app.include_router(families_api.router)
     app.include_router(admin_api.router)
     app.include_router(admin_kids_api.router)
+    app.include_router(admin_nuclear_api.router)
     app.include_router(profiles_api.router)
     app.include_router(preview_api.router)
     app.include_router(items_api.router)

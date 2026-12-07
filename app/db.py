@@ -45,6 +45,8 @@ profiles = sa.Table(
     sa.Column("created_by", sa.Integer, sa.ForeignKey("users.id"), nullable=False),
     sa.Column("created_at", sa.Text, nullable=False, default=now_iso),
     sa.Column("reviewed_season", sa.Integer),
+    # Kids only: the household (nuclear family) the kid belongs to; its adults manage the kid too (§5).
+    sa.Column("nuclear_family_id", sa.Integer, sa.ForeignKey("nuclear_families.id", ondelete="SET NULL")),
     sa.CheckConstraint("kind IN ('person', 'kid')", name="ck_profiles_kind"),
 )
 
@@ -81,6 +83,29 @@ memberships = sa.Table(
     sa.Column("joined_at", sa.Text, nullable=False, default=now_iso),
     sa.CheckConstraint("source IN ('admin', 'link')", name="ck_memberships_source"),
     sa.Index("ix_memberships_user_id", "user_id"),
+)
+
+# A nuclear family is a household that gives gifts together (§5); `families` above stay the extended families that
+# decide visibility. The email primary key keeps each person in at most one nuclear family.
+nuclear_families = sa.Table(
+    "nuclear_families",
+    metadata,
+    sa.Column("id", sa.Integer, primary_key=True),
+    sa.Column("name", sa.String(200), nullable=False),
+    sa.Column("created_at", sa.Text, nullable=False, default=now_iso),
+)
+
+nuclear_members = sa.Table(
+    "nuclear_members",
+    metadata,
+    sa.Column(
+        "nuclear_family_id", sa.Integer, sa.ForeignKey("nuclear_families.id", ondelete="CASCADE"), nullable=False
+    ),
+    sa.Column("email", sa.String(320), primary_key=True),
+    sa.Column("user_id", sa.Integer, sa.ForeignKey("users.id", ondelete="SET NULL")),
+    sa.Column("added_at", sa.Text, nullable=False, default=now_iso),
+    sa.Index("ix_nuclear_members_family_id", "nuclear_family_id"),
+    sa.Index("ix_nuclear_members_user_id", "user_id"),
 )
 
 items = sa.Table(
@@ -157,8 +182,21 @@ def _m001_initial(conn: Connection) -> None:
     metadata.create_all(conn)
 
 
+def _m002_nuclear_families(conn: Connection) -> None:
+    # A database created after this change already has all of it (from _m001's create_all), so add only what's missing.
+    nuclear_families.create(conn, checkfirst=True)
+    nuclear_members.create(conn, checkfirst=True)
+    columns = {c["name"] for c in sa.inspect(conn).get_columns("profiles")}
+    if "nuclear_family_id" not in columns:
+        conn.execute(sa.text(
+            "ALTER TABLE profiles ADD COLUMN nuclear_family_id INTEGER "
+            "REFERENCES nuclear_families(id) ON DELETE SET NULL"
+        ))
+
+
 MIGRATIONS: list[Callable[[Connection], None]] = [
     _m001_initial,
+    _m002_nuclear_families,
 ]
 
 # Arbitrary constant key for pg_advisory_xact_lock, so two workers starting together don't race.
