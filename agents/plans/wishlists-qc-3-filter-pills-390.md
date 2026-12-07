@@ -1,5 +1,5 @@
 # Plan: Keep the dashboard status filter on one row at 390 px
-**Status:** ❌ Not started
+**Status:** ✅ Code done 2026-12-07 (PR open; human test steps on preprod pending)
 **Risk:** review (visual change; a validator checks it on preprod)
 **Queue:** yes
 
@@ -30,7 +30,7 @@ sharing it (`flex: 1 1 auto; white-space: nowrap`). Put the family `select` on i
 **Validate:** `scripts/validate.sh` → PASS. In `npm --prefix web run dev` at 390 px wide, all four segments share one row
 (`new Set([...document.querySelectorAll('[aria-label="Filter by status"] button')].map(b => b.getBoundingClientRect().top)).size === 1`),
 and `document.documentElement.scrollWidth === 390`.
-**Status:** ✅ 2026-12-07 (this commit)
+**Status:** ✅ 2026-12-07 (ee1cb92)
 
 ## Validation
 - `scripts/validate.sh` passes.

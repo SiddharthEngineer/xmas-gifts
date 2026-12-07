@@ -21,6 +21,7 @@ Status: ⏳ queued · 🔄 in progress · 🟡 code done, user steps pending · 
 | W10 | Admin pages and the preprod demo seed | [wishlists-10-web-admin](plans/wishlists-10-web-admin.md) | low | 🔄 PR open | W9 |
 | QC1 | Serve the app shell with `Cache-Control: no-cache` (browser QC of v1.7.8, finding 1) | [wishlists-qc-1-shell-no-cache](plans/wishlists-qc-1-shell-no-cache.md) | review | 🔄 PR open | W10 |
 | QC2 | Show "No access" when the site refuses `/me` with 403 (browser QC of v1.7.8, finding 2) | [wishlists-qc-2-no-access-state](plans/wishlists-qc-2-no-access-state.md) | review | 🔄 PR open | W10 |
+| QC3 | Keep the dashboard status filter on one row at 390 px (browser QC, finding 3) | [wishlists-qc-3-filter-pills-390](plans/wishlists-qc-3-filter-pills-390.md) | review | 🔄 PR open | W10 |
 
 Then engineerfamily's `wishlists-1-service` and `wishlists-2-route` deploy it to preprod (tracked in engineerfamily's ROADMAP).
 
