@@ -30,7 +30,7 @@ Wishlists. Ask an admin.", and no Retry button. In `Gate`, when `error?.status =
 Leave every other error on `ErrorState`. Tests (write first): `/me` → 403 `{"error":"forbidden"}` renders "No access" and no
 "Retry". `/me` → 500 still renders the Retry button.
 **Validate:** `scripts/validate.sh` → PASS (web test includes the new cases).
-**Status:** ❌
+**Status:** ✅ 2026-12-07 (this commit)
 
 ## Validation
 - `scripts/validate.sh` passes.

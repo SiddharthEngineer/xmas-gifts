@@ -72,6 +72,30 @@ describe("gate", () => {
     expect(await screen.findByText(/not in a wishlist family yet/)).toBeTruthy();
   });
 
+  it("shows No access without Retry when the site refuses /me", async () => {
+    serve(() => [403, { error: "forbidden" }]);
+    visit("/");
+    expect(await screen.findByRole("heading", { name: "No access" })).toBeTruthy();
+    expect(screen.getByText("You don't have access to Xmas Wishlists. Ask an admin.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+    expect(screen.queryByText(/Something went wrong/)).toBeNull();
+  });
+
+  it("shows sign-in when /me says sign-in is required", async () => {
+    serve(() => [401, { error: "sign_in_required" }]);
+    visit("/p/3");
+    const link = await screen.findByRole("link", { name: "Sign in with Google" });
+    expect(link.getAttribute("href")).toBe("/auth/login?next=%2Fwishlists%2Fp%2F3");
+    expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
+  });
+
+  it("keeps Retry for a server error on /me", async () => {
+    serve(() => [500, { error: "internal" }]);
+    visit("/");
+    expect(await screen.findByRole("button", { name: "Retry" })).toBeTruthy();
+    expect(screen.queryByText("No access")).toBeNull();
+  });
+
   it("shows an error with Retry when /me fails, and recovers", async () => {
     let fail = true;
     serve(() => (fail ? [502, { error: "bad_gateway", message: "Down for a moment." }] : [200, IN_FAMILY]));

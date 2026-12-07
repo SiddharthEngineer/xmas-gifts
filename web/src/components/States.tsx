@@ -36,6 +36,16 @@ export function SignedOut({ loginUrl }: { loginUrl: string }) {
   );
 }
 
+/** The site refuses this signed-in visitor (/me answers 403): retrying can't help. */
+export function NoAccess() {
+  return (
+    <Card>
+      <h1>No access</h1>
+      <p className="muted">You don't have access to Xmas Wishlists. Ask an admin.</p>
+    </Card>
+  );
+}
+
 /** §11 item 6: signed in, but no family and no kids. */
 export function NoFamily({ admin = false }: { admin?: boolean }) {
   return (
