@@ -1,5 +1,5 @@
 # Plan: Full-width "Add by email" box on the admin family page
-**Status:** 📝 Ready
+**Status:** ✅ Done (2026-12-07)
 **Risk:** review (UI change)
 **Queue:** yes
 
@@ -20,7 +20,7 @@ Found by browser QC round 2: https://github.com/SiddharthEngineer/agent-runner/i
 **What:** Change the textarea's class to `"input textarea"`. Check the other form fields in `AdminFamily.tsx`,
 `AdminFamilies.tsx` and `components/KidSettings.tsx` for the same omission and fix any you find.
 **Validate:** `scripts/validate.sh` → PASS.
-**Status:** ⬜
+**Status:** ✅ 2026-12-07 (3d6b60b; the other AdminFamily, AdminFamilies and KidSettings fields already use `input`)
 
 ## Validation
 - `scripts/validate.sh` passes.
