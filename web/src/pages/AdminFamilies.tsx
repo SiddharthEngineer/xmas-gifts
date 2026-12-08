@@ -3,9 +3,11 @@ import { Link } from "react-router-dom";
 import { api, errorMessage, type AdminFamily, type AdminFamilySummary } from "../api";
 import AddRow from "../components/AddRow";
 import BackToDashboard from "../components/BackToDashboard";
+import NuclearFamilies from "./AdminNuclear";
 import AdminOverview from "./AdminOverview";
 
-/** §11 item 4: /admin, the Families table (its last row adds a family) and the season overview. */
+/** §11 item 4: /admin, the Families table (its last row adds a family), the site-wide nuclear families and the season
+ * overview. */
 export default function AdminFamilies() {
   const [families, setFamilies] = useState<AdminFamilySummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -78,6 +80,8 @@ export default function AdminFamilies() {
           </table>
         )}
       </section>
+
+      <NuclearFamilies />
 
       <AdminOverview />
     </main>

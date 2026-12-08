@@ -207,6 +207,7 @@ All JSON under `/wishlists/api`. Errors: `{"error": "<code>", "message": "<human
 | `POST /admin/kids` `{name, parent_emails:[…], family_id?, nuclear_family_id?}` | admin | create a kid with these parents (at least one valid email, else 422 `invalid`); the admin is a parent only if listed. 201 `{kid}`. With both ids (plan wishlists-17; one alone is 422 `invalid`) the kid is created in that household in the same transaction, adding `nuclear_family`: the family must exist (404) and be active (409 `archived`), the household exist (404) and show on its dashboard (409 `unrelated`), and every parent be on its roster, pending too (422 `not_member`); any refusal leaves no kid |
 | `POST /admin/kids/{id}/parents` `{email}` | admin | add a parent (pending until they sign in); idempotent. `{kid}` |
 | `DELETE /admin/kids/{id}/parents/{email}` | admin | remove a parent (§6 claim cleanup); 409 `last_parent` if no manager row would be left. `{kid}` |
+| `GET /admin/people` | admin | `{people:[{email, name, signed_in}]}`: everyone on an active family's roster, pending too, once each, by email. No claims |
 | `GET /admin/nuclear-families` | admin | `[{id, name, members:[{email, name, signed_in}], kids:[{id, name}]}]` by name. No claims |
 | `GET /admin/nuclear-families?family_id=` | admin | a family dashboard: `{family_id, archived, nuclear_families:[… + anchored], unlinked:[…]}`. Households anchored to the family, or linked to it by an adult on its roster (by email, pending too) or by a live kid it can see (§5); one household can show on several dashboards. An archived family shows its anchored and roster-linked households. `unlinked`: households anchored nowhere and linked to no active family (empty when archived). 404 if no such family |
 | `POST /admin/nuclear-families/{id}/attach` `{family_id}` | admin | anchor an `unlinked` household to an active family; changes no members, kids or claims. 409 `linked` if it isn't unlinked, 409 `archived`, 404 |
@@ -241,27 +242,27 @@ component); a family's admin dashboard instead starts with "← Return to Admin"
    cards edit in place, drag to reorder, delete with a confirm; note editor. Kid lists: **Kid settings** (rename, photo
    URL, co-managers add/remove, delete kid). **New-season pop-up** when `/review` has items: rows with Keep/Remove,
    Keep all, Remove all, Done.
-4. **Admin `/admin`** (admin only, else 404 page): one **Families** table whose last row adds a family, and the season
-   **overview** table below it (loads on its own). Admin tables add through an **expandable last row**: a full-width
+4. **Admin `/admin`** (admin only, else 404 page): one **Families** table whose last row adds a family, the site-wide
+   **Nuclear families** below it, and the season **overview** table (each loads on its own). Admin tables add through
+   an **expandable last row**: a full-width
    "+ Add …" button (there even when the table is empty) that opens one field with Add and Cancel in the row; the
    field takes focus, Enter adds, Escape cancels, focus returns to the button on cancel or success, the value stays
    on an error, and a second submit waits for the first. Each family opens its **dashboard** `/admin/families/:id`
    (plan wishlists-16: "← Return to Admin" is its only way back): rename, archive, members table with Remove and a
    "+ Add member" row (one email per add, sent as a one-element list; the only way to add people to the family; an
    existing member or an invalid address is reported in the row), invite link
-   Copy / Turn off-on / Rotate; **Nuclear families** (plan wishlists-17; no separate Kids section): the dashboard's
-   households (plan wishlists-15, §10), each a keyboard disclosure whose collapsed row shows only its name. Open, it
+   Copy / Turn off-on / Rotate. **Nuclear families** (no separate Kids section) are site-wide, so they live on
+   `/admin`, not on a family dashboard: every household, each a keyboard disclosure whose collapsed row shows only its
+   name. Open, it
    shows the name with Edit (a field with Save and Cancel; Escape cancels, focus returns to Edit), one members table
    (Name, Type Adult/Kid, Details: an adult's email, a kid's idea count; Remove with a confirm) ending in
-   "+ Add adult" (a dropdown of the roster; an adult already in a household is disabled) and "+ Add kid" (a text field
-   suggesting every existing kid; an existing name, ignoring case, puts that kid in, confirming first when it moves
-   from another household; a new name creates the kid with the household's adults as parents). A kid's name is its
-   identifier. A kid must be in a nuclear family: removing it, or deleting its household, deletes the kid and its
-   wishlist, and the confirm warns when the kid has ideas. Delete (confirm). Panels stay open across writes and start
-   closed on another family. Create (anchored here) and, when there are any, **Unlinked households** to
-   attach. Pickers label people "Name (email)" or "email · not signed in yet". An
-   archived family's dashboard shows its households without changes. The old `/admin/overview`, `/admin/kids` and
-   `/admin/nuclear` redirect to `/admin`.
+   "+ Add adult" (a dropdown of everyone on an active family's roster, `GET /admin/people`; an adult already in a
+   household is disabled) and "+ Add kid" (a plain text field: a new name creates the kid with the household's adults
+   as parents; a name already taken, ignoring case, is refused in the row). A kid's name is its identifier, and a kid
+   is in exactly one nuclear family: removing it, or deleting its household, deletes the kid and its
+   wishlist, and the confirm warns when the kid has ideas. Delete (confirm). Panels stay open across writes. Create a
+   household by name. Pickers label people "Name (email)" or "email · not signed in yet". The old `/admin/overview`,
+   `/admin/kids` and `/admin/nuclear` redirect to `/admin`.
 5. **Join `/join/:token`**: signed out → "Sign in with Google to join {family}" linking to
    `{login_url}?next=/wishlists/join/{token}`; signed in → "Join {family}?" + member count + Join → dashboard; already a
    member → redirect to dashboard; dead link → "This invite link isn't active. Ask Siddharth for a new one."

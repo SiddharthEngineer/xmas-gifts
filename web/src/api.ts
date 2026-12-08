@@ -245,12 +245,3 @@ export interface NuclearFamily {
 export interface AddNuclearMembersResult extends AddMembersResult {
   elsewhere: string[];
 }
-
-/** `GET /admin/nuclear-families?family_id=`: a family dashboard's households (plan wishlists-15). */
-export interface FamilyNuclearView {
-  family_id: number;
-  archived: boolean;
-  nuclear_families: (NuclearFamily & { anchored: boolean })[];
-  /** Legacy households anchored nowhere and linked to no active family, offered for recovery. */
-  unlinked: NuclearFamily[];
-}

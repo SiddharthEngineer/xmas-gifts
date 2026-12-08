@@ -121,6 +121,29 @@ def list_families(request: Request) -> dict:
     return {"families": [_summary(r, r["member_count"]) for r in rows]}
 
 
+@router.get("/people")
+def list_people(request: Request) -> dict:
+    """Every adult on an active family's roster (pending or signed in), once each: who the households pick from."""
+    with request.app.state.engine.connect() as conn:
+        rows = conn.execute(
+            sa.select(memberships.c.email, memberships.c.user_id, users.c.display_name,
+                      profiles.c.display_name.label("profile_name"))
+            .join(families, families.c.id == memberships.c.family_id)
+            .outerjoin(users, users.c.id == memberships.c.user_id)
+            .outerjoin(profiles, profiles.c.user_id == memberships.c.user_id)
+            .where(families.c.archived_at.is_(None))
+            .order_by(memberships.c.email)
+        ).mappings().all()
+    people: dict[str, dict] = {}
+    for r in rows:
+        people.setdefault(r["email"], {
+            "email": r["email"],
+            "name": r["profile_name"] or r["display_name"],
+            "signed_in": r["user_id"] is not None,
+        })
+    return {"people": list(people.values())}
+
+
 @router.post("/families", status_code=201)
 def create_family(body: FamilyIn, request: Request) -> dict:
     with request.app.state.engine.begin() as conn:

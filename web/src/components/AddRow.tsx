@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { errorMessage } from "../api";
 
 interface Props {
@@ -12,10 +12,8 @@ interface Props {
   placeholder?: string;
   maxLength?: number;
   hint?: string;
-  /** Choices for the field. Without `freeText` the field is a dropdown of them; with it, a text field that suggests
-   * them and also takes any other value. */
+  /** Choices for the field: given, the field is a dropdown of them. */
   options?: { value: string; label?: string; disabled?: boolean }[];
-  freeText?: boolean;
   /** Sends the value. Resolves to null when it's added (the row closes), or to a message to show with the value kept;
    * a thrown error is shown the same way. */
   onAdd: (value: string) => Promise<string | null>;
@@ -32,7 +30,6 @@ export default function AddRow({
   maxLength,
   hint,
   options,
-  freeText,
   onAdd,
 }: Props) {
   const [open, setOpen] = useState(false);
@@ -43,8 +40,6 @@ export default function AddRow({
   const wasOpen = useRef(false);
   const button = useRef<HTMLButtonElement>(null);
   const field = useRef<HTMLInputElement & HTMLSelectElement>(null);
-  const listId = useId();
-  const dropdown = options !== undefined && !freeText;
 
   useEffect(() => {
     if (open) field.current?.focus();
@@ -93,7 +88,7 @@ export default function AddRow({
         {open ? (
           <form className="add-row-form" onSubmit={submit} noValidate onKeyDown={onKeyDown}>
             <div className="add-row-fields">
-              {dropdown ? (
+              {options ? (
                 <select
                   ref={field}
                   className="input"
@@ -120,19 +115,9 @@ export default function AddRow({
                   aria-invalid={error ? true : undefined}
                   placeholder={placeholder}
                   maxLength={maxLength}
-                  list={options ? listId : undefined}
                   value={value}
                   onChange={(e) => setValue(e.target.value)}
                 />
-              )}
-              {options && freeText && (
-                <datalist id={listId}>
-                  {options.map((o) => (
-                    <option key={o.value} value={o.value}>
-                      {o.label && o.label !== o.value ? o.label : undefined}
-                    </option>
-                  ))}
-                </datalist>
               )}
               <div className="add-row-actions">
                 <button type="submit" className="button button-primary button-small" disabled={busy || !value.trim()}>

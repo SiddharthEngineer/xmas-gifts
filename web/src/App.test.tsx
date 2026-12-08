@@ -165,14 +165,18 @@ describe("admin", () => {
     kids: [{ id: 5, name: "Bo", avatar_url: null, families: ["Smiths"],
              parents: [{ email: "ann@example.com", name: "Ann", signed_in: true }] }],
   };
-  const NUCLEAR_VIEW = { family_id: 1, archived: false, nuclear_families: [], unlinked: [] };
-
-  /** The family dashboard's reads: the family, every kid, and its households. */
+  /** The family dashboard's reads: the family and every kid. */
   function dashboardRead(path: string): unknown {
     if (path === "/admin/kids") return KIDS;
-    if (path === "/admin/nuclear-families?family_id=1") return NUCLEAR_VIEW;
-    if (path === "/admin/nuclear-families") return [];
     return FAMILY;
+  }
+
+  /** /admin's reads besides /me: families, households, people and the overview. */
+  function adminRead(path: string, overview: unknown = { season: 2026, profiles: [] }): [number, unknown] {
+    if (path === "/admin/overview") return [200, overview];
+    if (path === "/admin/nuclear-families") return [200, []];
+    if (path === "/admin/people") return [200, { people: [] }];
+    return [200, { families: [FAMILY] }];
   }
 
   it("shows Page not found on /admin to a non-admin, and no Admin link on the dashboard", async () => {
@@ -192,12 +196,12 @@ describe("admin", () => {
     expect(await screen.findByRole("link", { name: "Admin" })).toBeTruthy();
   });
 
-  it("lists members and the invite link, with no section for kids outside a household", async () => {
-    serve((_m, path) => (path === "/me" ? [200, ADMIN] : [200, dashboardRead(path)]));
+  it("lists members and the invite link, with nuclear families left to /admin", async () => {
+    const calls = serve((_m, path) => (path === "/me" ? [200, ADMIN] : [200, dashboardRead(path)]));
     visit("/admin/families/1");
     expect(await screen.findByText("not signed in yet")).toBeTruthy();
-    expect(await screen.findByText("No nuclear families yet.")).toBeTruthy();
-    expect(screen.queryByText(/Kids without a household/)).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Nuclear families" })).toBeNull();
+    expect(calls.some((c) => c.includes("nuclear"))).toBe(false);
     const link = screen.getByRole("textbox", { name: "Invite link" }) as HTMLInputElement;
     expect(link.value).toBe(`${window.location.origin}/wishlists/join/tok1`);
   });
@@ -293,7 +297,8 @@ describe("admin", () => {
         families = [{ ...FAMILY, id: 9, name: "QC", member_count: 0 }];
         return [200, { ...FAMILY, id: 9, name: "QC", members: [] }];
       }
-      return [200, { families }];
+      if (path === "/admin/families") return [200, { families }];
+      return adminRead(path);
     });
     visit("/admin");
     expect(await screen.findByText("No families yet.")).toBeTruthy();
@@ -342,8 +347,7 @@ describe("admin", () => {
       { id: 2, name: "Zed", kind: "person", families: ["Smiths"], item_count: 0 },
       { id: 3, name: "Bo", kind: "kid", families: [], item_count: 0 },
     ] };
-    serve((_m, path) =>
-      path === "/me" ? [200, ADMIN] : path === "/admin/overview" ? [200, overview] : [200, { families: [FAMILY] }]);
+    serve((_m, path) => (path === "/me" ? [200, ADMIN] : adminRead(path, overview)));
     visit("/admin");
     expect(await screen.findByRole("link", { name: "Smiths" })).toBeTruthy();
     await screen.findByRole("heading", { name: "Overview 2026" });
@@ -357,51 +361,42 @@ describe("admin", () => {
     serve((_m, path) =>
       path === "/me" ? [200, ADMIN]
         : path === "/admin/overview" ? [500, { error: "internal", message: "Overview down." }]
-          : [200, { families: [FAMILY] }]);
+          : adminRead(path));
     visit("/admin");
     expect(await screen.findByText(/Overview down\./)).toBeTruthy();
     expect(screen.getByRole("link", { name: "Smiths" })).toBeTruthy();
   });
 
   it.each(["/admin/overview", "/admin/kids", "/admin/nuclear"])("redirects %s to /admin", async (old) => {
-    serve((_m, path) => (path === "/me" ? [200, ADMIN] : path === "/admin/overview" ? [200, { season: 2026, profiles: [] }]
-      : [200, { families: [] }]));
+    serve((_m, path) => (path === "/me" ? [200, ADMIN] : adminRead(path)));
     visit(old);
     expect(await screen.findByRole("heading", { name: "Families" })).toBeTruthy();
     expect(window.location.pathname).toBe("/wishlists/admin");
   });
 
-  describe("family dashboard", () => {
-    const SECOND = {
-      ...FAMILY, id: 2, name: "Joneses", slug: "joneses", invite_url: "/wishlists/join/tok2", kids: [],
-      members: [{ email: "zed@example.com", name: "Zed", source: "admin", joined_at: "2026-11-01T00:00:00Z", signed_in: true }],
-    };
-    const FIRST = {
-      ...FAMILY,
-      members: [...FAMILY.members,
-        { email: "cy@example.com", name: "Cy", source: "admin", joined_at: "2026-11-03T00:00:00Z", signed_in: true }],
-    };
+  describe("nuclear families on /admin", () => {
+    const PEOPLE = [
+      { email: "ann@example.com", name: "Ann", signed_in: true },
+      { email: "bob@example.com", name: null, signed_in: false },
+      { email: "cy@example.com", name: "Cy", signed_in: true },
+    ];
     const SHARED = { id: 10, name: "Shared", members: [{ email: "ann@example.com", name: "Ann", signed_in: true }], kids: [] };
     const OTHER = { id: 11, name: "Other", members: [{ email: "cy@example.com", name: "Cy", signed_in: true }],
                     kids: [{ id: 5, name: "Bo", ideas: 2 }] };
 
-    /** Two families: Smiths (1) with ann, pending bob and cy, and Joneses (2) with zed. Smiths' dashboard shows the
-     * existing household "Shared" (ann's, anchored elsewhere) and "Other" (cy's, with Bo). `bodies()` lists the writes. */
-    function serveDashboards() {
+    /** /admin with households "Other" (cy's, with Bo) and "Shared" (ann's); people ann, pending bob and cy. Writes
+     * answer from `write` (default: success). `bodies()` lists the writes. */
+    function serveAdmin(write?: (method: string, path: string) => [number, unknown]) {
       const calls = serve((method, path) => {
         if (method !== "GET") {
+          if (write) return write(method, path);
           return [200, path === "/admin/nuclear-families/10/members"
             ? { added: ["bob@example.com"], skipped: [], invalid: [], elsewhere: [] } : {}];
         }
         if (path === "/me") return [200, ADMIN];
-        if (path === "/admin/families/1") return [200, FIRST];
-        if (path === "/admin/families/2") return [200, SECOND];
-        if (path === "/admin/kids") return [200, KIDS];
         if (path === "/admin/nuclear-families") return [200, [OTHER, SHARED]];
-        if (path === "/admin/nuclear-families?family_id=1")
-          return [200, { family_id: 1, archived: false, unlinked: [],
-                         nuclear_families: [{ ...OTHER, anchored: false }, { ...SHARED, anchored: false }] }];
-        return [200, { family_id: 2, archived: false, nuclear_families: [], unlinked: [] }];
+        if (path === "/admin/people") return [200, { people: PEOPLE }];
+        return adminRead(path);
       });
       const fetchMock = vi.mocked(fetch);
       const bodies = () => fetchMock.mock.calls
@@ -422,9 +417,10 @@ describe("admin", () => {
       return screen.getByRole("group", { name });
     }
 
-    it("shows households as collapsed rows that open to one table of adults and kids", async () => {
-      serveDashboards();
-      visit("/admin/families/1");
+    it("shows every household as a collapsed row that opens to one table of adults and kids", async () => {
+      serveAdmin();
+      visit("/admin");
+      expect(await screen.findByRole("heading", { name: "Nuclear families" })).toBeTruthy();
       const other = await screen.findByRole("button", { name: "Other", expanded: false });
       expect(screen.getByRole("button", { name: "Shared", expanded: false })).toBeTruthy();
       expect(screen.queryByRole("table", { name: "Other members" })).toBeNull();
@@ -443,8 +439,8 @@ describe("admin", () => {
     });
 
     it("renames a household inline with Save, and Cancel restores the name and focus", async () => {
-      const { bodies } = serveDashboards();
-      visit("/admin/families/1");
+      const { bodies } = serveAdmin();
+      visit("/admin");
       const group = await expand("Shared");
       fireEvent.click(within(group).getByRole("button", { name: "Edit Shared" }));
       const field = screen.getByRole("textbox", { name: "Name of Shared" }) as HTMLInputElement;
@@ -464,70 +460,48 @@ describe("admin", () => {
       expect(screen.getByRole("button", { name: "Shared", expanded: true })).toBeTruthy();
     });
 
-    it("adds an adult from a dropdown of the roster, with no result list, keeping the panel open", async () => {
-      const { calls, bodies } = serveDashboards();
-      visit("/admin/families/1");
+    it("adds an adult from a dropdown of everyone on a family roster, keeping the panel open", async () => {
+      const { calls, bodies } = serveAdmin();
+      visit("/admin");
       const shared = await expand("Shared");
-      expect(within(shared).getByText(/anchored to another family/)).toBeTruthy();
       fireEvent.click(within(shared).getByRole("button", { name: "+ Add adult" }));
       const adults = within(shared).getByRole("combobox", { name: "Adult to add to Shared" });
       expect(optionTexts(adults)).toEqual(["bob@example.com · not signed in yet", "Cy (cy@example.com) (in Other)"]);
       expect((within(adults).getByRole("option", { name: /Cy/ }) as HTMLOptionElement).disabled).toBe(true);
-      const before = calls.filter((c) => c === "GET /admin/nuclear-families?family_id=1").length;
+      const before = calls.filter((c) => c === "GET /admin/nuclear-families").length;
       fireEvent.change(adults, { target: { value: "bob@example.com" } });
       fireEvent.click(within(shared).getByRole("button", { name: "Add" }));
       await waitFor(() =>
         expect(bodies()).toEqual([["POST", "/admin/nuclear-families/10/members", { emails: ["bob@example.com"] }]]));
       await waitFor(() =>
-        expect(calls.filter((c) => c === "GET /admin/nuclear-families?family_id=1").length).toBeGreaterThan(before));
-      expect(screen.queryByText(/Added:/)).toBeNull();
+        expect(calls.filter((c) => c === "GET /admin/nuclear-families").length).toBeGreaterThan(before));
       expect(screen.getByRole("button", { name: "Shared", expanded: true })).toBeTruthy();
     });
 
-    it("creates a new kid by typing a name, and keeps the name when that fails", async () => {
+    it("adds a kid by typing a name, with no suggestions, and keeps the name when it's taken", async () => {
       let fail = true;
-      const calls = serve((method, path) => {
-        if (method === "POST") return fail ? [409, { error: "exists", message: "There is already a kid named Dee." }]
-          : [201, { ...SHARED, kids: [{ id: 6, name: "Dee", ideas: 0 }] }];
-        if (path === "/me") return [200, ADMIN];
-        if (path === "/admin/families/1") return [200, FIRST];
-        if (path === "/admin/kids") return [200, KIDS];
-        if (path === "/admin/nuclear-families") return [200, [OTHER, SHARED]];
-        return [200, { family_id: 1, archived: false, unlinked: [],
-                       nuclear_families: [{ ...OTHER, anchored: false }, { ...SHARED, anchored: false }] }];
-      });
-      visit("/admin/families/1");
+      const { bodies } = serveAdmin(() => fail ? [409, { error: "exists", message: "There is already a kid named Bo." }]
+        : [201, { ...SHARED, kids: [{ id: 6, name: "Dee", ideas: 0 }] }]);
+      visit("/admin");
       const group = await expand("Shared");
       fireEvent.click(within(group).getByRole("button", { name: "+ Add kid" }));
-      const field = within(group).getByRole("combobox", { name: "Kid to add to Shared" });
+      const field = within(group).getByRole("textbox", { name: "Kid to add to Shared" }) as HTMLInputElement;
+      expect(field.getAttribute("list")).toBeNull();
+      expect(group.querySelector("datalist")).toBeNull();
+      fireEvent.change(field, { target: { value: "Bo" } });
+      fireEvent.click(within(group).getByRole("button", { name: "Add" }));
+      expect((await screen.findByRole("alert")).textContent).toContain("already a kid named Bo");
+      expect(field.value).toBe("Bo");
+      fail = false;
       fireEvent.change(field, { target: { value: " Dee " } });
       fireEvent.click(within(group).getByRole("button", { name: "Add" }));
-      expect((await screen.findByRole("alert")).textContent).toContain("already a kid named Dee");
-      expect((field as HTMLInputElement).value).toBe(" Dee ");
-      fail = false;
-      fireEvent.click(within(group).getByRole("button", { name: "Add" }));
-      await waitFor(() => expect(calls).toContain("POST /admin/nuclear-families/10/kids"));
-      await waitFor(() => expect(within(group).queryByRole("combobox", { name: "Kid to add to Shared" })).toBeNull());
-    });
-
-    it("suggests existing kids and asks before moving one from another household", async () => {
-      const { bodies } = serveDashboards();
-      visit("/admin/families/1");
-      const group = await expand("Shared");
-      fireEvent.click(within(group).getByRole("button", { name: "+ Add kid" }));
-      const options = Array.from(group.querySelectorAll("datalist option")).map((o) => (o as HTMLOptionElement).value);
-      expect(options).toEqual(["Bo"]);
-      fireEvent.change(within(group).getByRole("combobox", { name: "Kid to add to Shared" }), { target: { value: "bo" } });
-      fireEvent.click(within(group).getByRole("button", { name: "Add" }));
-      expect(await screen.findByRole("heading", { name: "Move Bo to Shared?" })).toBeTruthy();
-      expect(bodies()).toEqual([]);
-      fireEvent.click(screen.getByRole("button", { name: "Move" }));
-      await waitFor(() => expect(bodies()).toEqual([["PUT", "/admin/nuclear-families/10/kids/5", {}]]));
+      await waitFor(() => expect(bodies().slice(-1)[0]).toEqual(["POST", "/admin/nuclear-families/10/kids", { name: "Dee" }]));
+      await waitFor(() => expect(within(group).queryByRole("textbox", { name: "Kid to add to Shared" })).toBeNull());
     });
 
     it("warns that removing a kid with ideas deletes the kid and their wishlist", async () => {
-      const { bodies } = serveDashboards();
-      visit("/admin/families/1");
+      const { bodies } = serveAdmin();
+      visit("/admin");
       const group = await expand("Other");
       const bo = within(within(group).getByRole("table", { name: "Other members" })).getAllByRole("row")[2];
       fireEvent.click(within(bo).getByRole("button", { name: "Remove" }));
@@ -537,43 +511,13 @@ describe("admin", () => {
       await waitFor(() => expect(bodies()).toEqual([["DELETE", "/admin/nuclear-families/11/kids/5", null]]));
     });
 
-    it("shows an archived family's households read-only", async () => {
-      serve((_method, path) => {
-        if (path === "/me") return [200, ADMIN];
-        if (path === "/admin/families/1") return [200, { ...FIRST, archived_at: "2026-12-01T00:00:00Z" }];
-        if (path === "/admin/kids") return [200, KIDS];
-        if (path === "/admin/nuclear-families") return [200, [OTHER]];
-        return [200, { family_id: 1, archived: true, unlinked: [], nuclear_families: [{ ...OTHER, anchored: true }] }];
-      });
-      visit("/admin/families/1");
-      const group = await expand("Other");
-      expect(within(group).queryByRole("button", { name: "Edit Other" })).toBeNull();
-      expect(within(group).queryByRole("button", { name: "+ Add kid" })).toBeNull();
-      expect(within(group).queryByRole("button", { name: "Remove" })).toBeNull();
-      expect(within(group).getByRole("table", { name: "Other members" }).textContent).toContain("Bo");
-    });
-
-    it("resets open households when switching families", async () => {
-      serveDashboards();
-      visit("/admin/families/1");
-      await expand("Shared");
-      cleanup();
-      visit("/admin/families/2");
-      expect(await screen.findByText("No nuclear families yet.")).toBeTruthy();
-      cleanup();
-      visit("/admin/families/1");
-      expect(await screen.findByRole("button", { name: "Shared", expanded: false })).toBeTruthy();
-    });
-
-    it("shows another family's roster only, and creates households anchored to it", async () => {
-      const { bodies } = serveDashboards();
-      visit("/admin/families/2");
-      expect(await screen.findByText("No nuclear families yet.")).toBeTruthy();
-      expect(screen.queryByText(/ann@example\.com/)).toBeNull();
-      expect(screen.queryByRole("group", { name: "Kids without a household here" })).toBeNull();
+    it("creates a household that belongs to no family", async () => {
+      const { bodies } = serveAdmin();
+      visit("/admin");
+      await screen.findByRole("button", { name: "Other", expanded: false });
       fireEvent.change(screen.getByRole("textbox", { name: "New nuclear family name" }), { target: { value: "Zeds" } });
       fireEvent.click(screen.getByRole("button", { name: "Create" }));
-      await waitFor(() => expect(bodies()).toEqual([["POST", "/admin/nuclear-families", { name: "Zeds", family_id: 2 }]]));
+      await waitFor(() => expect(bodies()).toEqual([["POST", "/admin/nuclear-families", { name: "Zeds" }]]));
     });
   });
 });

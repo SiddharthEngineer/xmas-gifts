@@ -32,6 +32,7 @@ ROUTES = [
     ("delete", "/families/1/members/a@example.com", None),
     ("post", "/families/1/invite", {"rotate": True}),
     ("get", "/overview", None),
+    ("get", "/people", None),
 ]
 
 
@@ -104,6 +105,19 @@ def test_add_members(app, client, admin, headers):
     assert client.get(f"{API}/me", headers=headers("ann@example.com")).json()["families"][0]["id"] == fam["id"]
     assert client.get(f"{API}/me", headers=headers("bob@example.com")).json()["families"][0]["id"] == fam["id"]
     assert client.get(f"{ADMIN}/families/{fam['id']}", headers=admin).json()["members"][1]["signed_in"] is True
+
+
+def test_people_lists_active_rosters_once(client, admin, headers):
+    smiths, jones, gone = create(client, admin), create(client, admin, "Joneses"), create(client, admin, "Gone")
+    client.get(f"{API}/me", headers=headers("ann@example.com", name="Ann"))
+    for fam, emails in ((smiths, ["ann@example.com", "bob@example.com"]), (jones, ["ann@example.com"]),
+                        (gone, ["zed@example.com"])):
+        client.post(f"{ADMIN}/families/{fam['id']}/members", json={"emails": emails}, headers=admin)
+    client.delete(f"{ADMIN}/families/{gone['id']}", headers=admin)
+    assert client.get(f"{ADMIN}/people", headers=admin).json() == {"people": [
+        {"email": "ann@example.com", "name": "Ann", "signed_in": True},
+        {"email": "bob@example.com", "name": None, "signed_in": False},
+    ]}
 
 
 def test_detail_shows_kids_through_parents(app, client, admin, headers):

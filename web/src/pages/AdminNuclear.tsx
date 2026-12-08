@@ -1,24 +1,16 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
-import {
-  api,
-  errorMessage,
-  type AddNuclearMembersResult,
-  type AdminKid,
-  type FamilyNuclearView,
-  type NuclearFamily,
-} from "../api";
+import { api, errorMessage, type AddNuclearMembersResult, type AdminKidParent, type NuclearFamily } from "../api";
 import AddRow from "../components/AddRow";
 import ConfirmSheet from "../components/ConfirmSheet";
 import { type Run } from "./AdminKids";
-import { personLabel, type SectionProps } from "./adminRoster";
+import { personLabel } from "./adminRoster";
 
 const PATH = "/admin/nuclear-families";
 
 type Confirm =
   | { kind: "delete"; nf: NuclearFamily }
   | { kind: "member"; nf: NuclearFamily; email: string; label: string }
-  | { kind: "kid"; nf: NuclearFamily; kid: NuclearKid }
-  | { kind: "move"; nf: NuclearFamily; kid: { id: number; name: string }; from: string };
+  | { kind: "kid"; nf: NuclearFamily; kid: NuclearKid };
 
 type NuclearKid = NuclearFamily["kids"][number];
 
@@ -46,49 +38,44 @@ function householdDeleteBody(nf: NuclearFamily): string {
 }
 
 interface Data {
-  view: FamilyNuclearView;
-  /** Every household, to tell where an adult or a kid already is even when that household isn't on this dashboard. */
-  all: NuclearFamily[];
-  kids: AdminKid[];
+  households: NuclearFamily[];
+  /** Every adult on an active family's roster: who a household's adults are chosen from. */
+  people: AdminKidParent[];
 }
 
-/** §11 item 4: the Nuclear families section of a family dashboard. Households (§5) anchored here or linked to this
- * family; create, rename, delete, adults and kids chosen from this family's roster, and recovery of unlinked legacy
- * households. */
-export default function FamilyNuclear({ family, version, onChanged }: SectionProps) {
+/** §11 item 4: the Nuclear families section of /admin. Households (§5) are site-wide: an adult is in at most one, a kid
+ * in exactly one. Create, rename, delete, adults chosen from every family's roster, and kids added by name. */
+export default function NuclearFamilies() {
   const [data, setData] = useState<Data | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [newName, setNewName] = useState("");
-  const [recover, setRecover] = useState("");
   const [confirm, setConfirm] = useState<Confirm | null>(null);
-  const archived = family.archived_at !== null;
 
   const reload = useCallback(async () => {
     try {
-      const [view, all, kids] = await Promise.all([
-        api.get<FamilyNuclearView>(`${PATH}?family_id=${family.id}`),
+      const [households, people] = await Promise.all([
         api.get<NuclearFamily[]>(PATH),
-        api.get<{ kids: AdminKid[] }>("/admin/kids"),
+        api.get<{ people: AdminKidParent[] }>("/admin/people"),
       ]);
-      setData({ view, all, kids: kids.kids });
+      setData({ households, people: people.people });
       setLoadError(null);
     } catch (e) {
       setLoadError(errorMessage(e));
     }
-  }, [family.id]);
+  }, []);
 
   useEffect(() => {
     void reload();
-  }, [reload, version]);
+  }, [reload]);
 
   const run: Run = async (action) => {
     setBusy(true);
     setActionError(null);
     try {
       await action();
-      onChanged();
+      await reload();
       return true;
     } catch (e) {
       setActionError(errorMessage(e));
@@ -101,32 +88,13 @@ export default function FamilyNuclear({ family, version, onChanged }: SectionPro
   async function create(e: FormEvent) {
     e.preventDefault();
     if (!newName.trim()) return;
-    const ok = await run(async () => {
-      await api.post<NuclearFamily>(PATH, { name: newName.trim(), family_id: family.id });
-    });
-    if (ok) setNewName("");
-  }
-
-  function putKid(nf: NuclearFamily, kidId: number): Promise<boolean> {
-    return run(async () => {
-      await api.put<NuclearFamily>(`${PATH}/${nf.id}/kids/${kidId}`);
-    });
-  }
-
-  function attach(e: FormEvent) {
-    e.preventDefault();
-    if (!recover) return;
-    void run(async () => {
-      await api.post<NuclearFamily>(`${PATH}/${recover}/attach`, { family_id: family.id });
-      setRecover("");
-    });
+    if (await run(async () => void (await api.post<NuclearFamily>(PATH, { name: newName.trim() })))) setNewName("");
   }
 
   async function confirmed() {
     if (!confirm) return;
     const c = confirm;
     setConfirm(null);
-    if (c.kind === "move") return void (await putKid(c.nf, c.kid.id));
     await run(async () => {
       if (c.kind === "delete") await api.del(`${PATH}/${c.nf.id}`);
       else if (c.kind === "member") await api.del(`${PATH}/${c.nf.id}/members/${encodeURIComponent(c.email)}`);
@@ -139,7 +107,7 @@ export default function FamilyNuclear({ family, version, onChanged }: SectionPro
       <h2 id="nuclear-title">Nuclear families</h2>
       <p className="field-hint">
         A nuclear family is a household: its adults manage its kids. Families still decide who sees whose list. An adult
-        can be in only one nuclear family, and a kid must be in one: taking a kid out deletes them.
+        can be in only one nuclear family and a kid in exactly one, so taking a kid out deletes them.
       </p>
     </>
   );
@@ -161,93 +129,44 @@ export default function FamilyNuclear({ family, version, onChanged }: SectionPro
       </section>
     );
 
-  const { view } = data;
-  // Where every adult and kid is now, across all households.
+  // Which household every adult is in now.
   const adultIn = new Map<string, NuclearFamily>();
-  const kidIn = new Map<number, NuclearFamily>();
-  for (const nf of data.all) {
-    for (const m of nf.members) adultIn.set(m.email, nf);
-    for (const k of nf.kids) kidIn.set(k.id, nf);
-  }
+  for (const nf of data.households) for (const m of nf.members) adultIn.set(m.email, nf);
 
-  /** Put a kid in a household, asking first when it moves out of another one. */
-  function place(nf: NuclearFamily, kid: { id: number; name: string }): Promise<boolean> {
-    const from = kidIn.get(kid.id);
-    if (from && from.id !== nf.id) {
-      setConfirm({ kind: "move", nf, kid, from: from.name });
-      return Promise.resolve(true);
-    }
-    return putKid(nf, kid.id);
-  }
-
-  const shared = { family, busy, run, adultIn, kidIn, allKids: data.kids, setConfirm, place };
+  const shared = { busy, run, adultIn, people: data.people, setConfirm };
 
   return (
     <section className="card stack" aria-labelledby="nuclear-title">
       {head}
-      {archived && (
-        <p className="muted">This family is archived: its households are shown as they are, without changes here.</p>
-      )}
       {actionError && (
         <p className="error" role="alert">
           {actionError}
         </p>
       )}
 
-      {view.nuclear_families.length === 0 && <p className="muted">No nuclear families yet.</p>}
+      {data.households.length === 0 && <p className="muted">No nuclear families yet.</p>}
 
-      {view.nuclear_families.length > 0 && (
+      {data.households.length > 0 && (
         <div className="households">
-          {view.nuclear_families.map((nf) => (
+          {data.households.map((nf) => (
             <Household key={nf.id} nf={nf} {...shared} />
           ))}
         </div>
       )}
 
-      {!archived && (
-        <form className="manager-add" onSubmit={(e) => void create(e)} aria-label="New nuclear family">
-          <input
-            className="input"
-            aria-label="New nuclear family name"
-            placeholder="New nuclear family"
-            maxLength={200}
-            value={newName}
-            onChange={(e) => setNewName(e.target.value)}
-          />
-          <button type="submit" className="button button-primary button-small" disabled={busy || !newName.trim()}>
-            Create
-          </button>
-        </form>
-      )}
-
-      {!archived && view.unlinked.length > 0 && (
-        <form className="stack" onSubmit={attach} aria-labelledby="recover-title">
-          <h3 id="recover-title">Unlinked households</h3>
-          <p className="field-hint">
-            Older households that show on no family's dashboard. Attaching one shows it here; it changes none of its
-            adults, kids or claims.
-          </p>
-          <div className="manager-add">
-            <select
-              className="input"
-              aria-label="Unlinked household to attach"
-              value={recover}
-              onChange={(e) => setRecover(e.target.value)}
-            >
-              <option value="">Choose a household…</option>
-              {view.unlinked.map((nf) => (
-                <option key={nf.id} value={nf.id}>
-                  {nf.name}
-                  {nf.members.length ? ` (${nf.members.map((m) => m.name ?? m.email).join(", ")})` : ""}
-                </option>
-              ))}
-            </select>
-            <button type="submit" className="button button-small" disabled={busy || !recover}>
-              Attach here
-            </button>
-          </div>
-        </form>
-      )}
+      <form className="manager-add" onSubmit={(e) => void create(e)} aria-label="New nuclear family">
+        <input
+          className="input"
+          aria-label="New nuclear family name"
+          placeholder="New nuclear family"
+          maxLength={200}
+          value={newName}
+          onChange={(e) => setNewName(e.target.value)}
+        />
+        <button type="submit" className="button button-primary button-small" disabled={busy || !newName.trim()}>
+          Create
+        </button>
+      </form>
 
       {confirm && (
         <ConfirmSheet
@@ -256,31 +175,25 @@ export default function FamilyNuclear({ family, version, onChanged }: SectionPro
               ? `Delete ${confirm.nf.name}?`
               : confirm.kind === "member"
                 ? `Remove ${confirm.label} from ${confirm.nf.name}?`
-                : confirm.kind === "kid"
-                  ? `Remove ${confirm.kid.name} from ${confirm.nf.name}?`
-                  : `Move ${confirm.kid.name} to ${confirm.nf.name}?`
+                : `Remove ${confirm.kid.name} from ${confirm.nf.name}?`
           }
           body={
             confirm.kind === "delete"
               ? householdDeleteBody(confirm.nf)
               : confirm.kind === "member"
                 ? `They stop managing ${confirm.nf.name}'s kids, unless they are a kid's own parent.`
-                : confirm.kind === "kid"
-                  ? kidDeleteBody(confirm.kid)
-                  : `${confirm.kid.name} leaves ${confirm.from}; its adults stop managing ${confirm.kid.name} unless they are a parent.`
+                : kidDeleteBody(confirm.kid)
           }
           action={
             confirm.kind === "delete"
               ? "Delete"
               : confirm.kind === "member"
                 ? "Remove"
-                : confirm.kind === "kid"
-                  ? confirm.kid.ideas > 0
-                    ? "Delete kid and wishlist"
-                    : "Remove"
-                  : "Move"
+                : confirm.kid.ideas > 0
+                  ? "Delete kid and wishlist"
+                  : "Remove"
           }
-          danger={confirm.kind !== "move"}
+          danger
           onConfirm={() => void confirmed()}
           onCancel={() => setConfirm(null)}
         />
@@ -291,22 +204,17 @@ export default function FamilyNuclear({ family, version, onChanged }: SectionPro
 
 /** What the section hands each household panel. */
 interface Shared {
-  family: SectionProps["family"];
   busy: boolean;
   run: Run;
   adultIn: Map<string, NuclearFamily>;
-  kidIn: Map<number, NuclearFamily>;
-  /** Every live kid: a kid's name is how the admin finds it. */
-  allKids: AdminKid[];
+  people: AdminKidParent[];
   setConfirm: (c: Confirm) => void;
-  place: (nf: NuclearFamily, kid: { id: number; name: string }) => Promise<boolean>;
 }
 
 /** One household as a disclosure: collapsed, only its name; open, Edit (inline rename), one table of its adults and
- * kids, "+ Add adult" (from the family's roster) and "+ Add kid" (an existing kid by name, or a new one), and Delete. */
-function Household({ nf, ...shared }: Shared & { nf: NuclearFamily & { anchored: boolean } }) {
-  const { family, busy, run, adultIn, kidIn, allKids, setConfirm, place } = shared;
-  const archived = family.archived_at !== null;
+ * kids, "+ Add adult" (from every family's roster) and "+ Add kid" (a new kid by name), and Delete. */
+function Household({ nf, ...shared }: Shared & { nf: NuclearFamily }) {
+  const { busy, run, adultIn, people, setConfirm } = shared;
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(nf.name);
@@ -363,36 +271,24 @@ function Household({ nf, ...shared }: Shared & { nf: NuclearFamily & { anchored:
     });
   }
 
-  async function addKid(raw: string): Promise<string | null> {
-    const name = raw.trim();
-    const known = allKids.find((k) => k.name.toLocaleLowerCase() === name.toLocaleLowerCase());
-    if (known) {
-      if (nf.kids.some((k) => k.id === known.id)) return `${known.name} is already in ${nf.name}.`;
-      return (await place(nf, known)) ? null : "Couldn't add that kid.";
-    }
-    if (nf.members.length === 0) return "Add an adult first: a new kid's parents are this household's adults.";
+  function addKid(raw: string): Promise<string | null> {
+    if (nf.members.length === 0)
+      return Promise.resolve("Add an adult first: a new kid's parents are this household's adults.");
     return attempt(async () => {
-      await api.post<NuclearFamily>(`${PATH}/${nf.id}/kids`, { name });
+      await api.post<NuclearFamily>(`${PATH}/${nf.id}/kids`, { name: raw.trim() });
       return null;
     });
   }
 
-  const roster = new Set(family.members.map((m) => m.email));
-  const adultChoices = family.members
-    .filter((m) => !nf.members.some((n) => n.email === m.email))
-    .map((m) => {
-      const elsewhere = adultIn.get(m.email);
+  const adultChoices = people
+    .filter((p) => !nf.members.some((n) => n.email === p.email))
+    .map((p) => {
+      const elsewhere = adultIn.get(p.email);
       return {
-        value: m.email,
-        label: `${personLabel(m)}${elsewhere ? ` (in ${elsewhere.name})` : ""}`,
+        value: p.email,
+        label: `${personLabel(p)}${elsewhere ? ` (in ${elsewhere.name})` : ""}`,
         disabled: !!elsewhere,
       };
-    });
-  const kidChoices = allKids
-    .filter((k) => !nf.kids.some((n) => n.id === k.id))
-    .map((k) => {
-      const from = kidIn.get(k.id);
-      return { value: k.name, label: from ? `in ${from.name}` : undefined };
     });
 
   return (
@@ -432,7 +328,7 @@ function Household({ nf, ...shared }: Shared & { nf: NuclearFamily & { anchored:
                 {nf.name}
               </button>
             </h3>
-            {open && !archived && (
+            {open && (
               <button
                 ref={editButton}
                 type="button"
@@ -449,8 +345,6 @@ function Household({ nf, ...shared }: Shared & { nf: NuclearFamily & { anchored:
 
       {open && (
         <div id={panelId} className="household-body">
-          {!nf.anchored && <p className="field-hint">Shared: anchored to another family's dashboard.</p>}
-
           <table className="admin-table" aria-label={`${nf.name} members`}>
             <thead>
               <tr>
@@ -474,21 +368,16 @@ function Household({ nf, ...shared }: Shared & { nf: NuclearFamily & { anchored:
                 <tr key={m.email}>
                   <td>{m.name ?? <span className="muted">not signed in yet</span>}</td>
                   <td className="cell-nowrap">Adult</td>
-                  <td className="cell-email">
-                    {m.email}
-                    {!roster.has(m.email) && <span className="muted"> · not in {family.name}</span>}
-                  </td>
+                  <td className="cell-email">{m.email}</td>
                   <td className="cell-nowrap">
-                    {!archived && (
-                      <button
-                        type="button"
-                        className="link-button"
-                        disabled={busy}
-                        onClick={() => setConfirm({ kind: "member", nf, email: m.email, label: m.name ?? m.email })}
-                      >
-                        Remove
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      className="link-button"
+                      disabled={busy}
+                      onClick={() => setConfirm({ kind: "member", nf, email: m.email, label: m.name ?? m.email })}
+                    >
+                      Remove
+                    </button>
                   </td>
                 </tr>
               ))}
@@ -498,57 +387,47 @@ function Household({ nf, ...shared }: Shared & { nf: NuclearFamily & { anchored:
                   <td className="cell-nowrap">Kid</td>
                   <td className="muted">{ideasText(k.ideas)}</td>
                   <td className="cell-nowrap">
-                    {!archived && (
-                      <button
-                        type="button"
-                        className="link-button"
-                        disabled={busy}
-                        onClick={() => setConfirm({ kind: "kid", nf, kid: k })}
-                      >
-                        Remove
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      className="link-button"
+                      disabled={busy}
+                      onClick={() => setConfirm({ kind: "kid", nf, kid: k })}
+                    >
+                      Remove
+                    </button>
                   </td>
                 </tr>
               ))}
-              {!archived && (
-                <AddRow
-                  colSpan={4}
-                  action="Add adult"
-                  label={`Adult to add to ${nf.name}`}
-                  placeholder="Choose an adult from the family…"
-                  options={adultChoices}
-                  onAdd={addAdult}
-                />
-              )}
-              {!archived && (
-                <AddRow
-                  colSpan={4}
-                  action="Add kid"
-                  label={`Kid to add to ${nf.name}`}
-                  placeholder="Kid's name"
-                  maxLength={60}
-                  options={kidChoices}
-                  freeText
-                  hint="Pick an existing kid or type a new name. A kid's name is unique; a new kid's parents are this household's adults."
-                  onAdd={addKid}
-                />
-              )}
+              <AddRow
+                colSpan={4}
+                action="Add adult"
+                label={`Adult to add to ${nf.name}`}
+                placeholder="Choose an adult…"
+                options={adultChoices}
+                onAdd={addAdult}
+              />
+              <AddRow
+                colSpan={4}
+                action="Add kid"
+                label={`Kid to add to ${nf.name}`}
+                placeholder="Kid's name"
+                maxLength={60}
+                hint="A new kid: their name is unique, and their parents are this household's adults."
+                onAdd={addKid}
+              />
             </tbody>
           </table>
 
-          {!archived && (
-            <div>
-              <button
-                type="button"
-                className="button button-danger button-small"
-                disabled={busy}
-                onClick={() => setConfirm({ kind: "delete", nf })}
-              >
-                Delete nuclear family
-              </button>
-            </div>
-          )}
+          <div>
+            <button
+              type="button"
+              className="button button-danger button-small"
+              disabled={busy}
+              onClick={() => setConfirm({ kind: "delete", nf })}
+            >
+              Delete nuclear family
+            </button>
+          </div>
         </div>
       )}
     </div>

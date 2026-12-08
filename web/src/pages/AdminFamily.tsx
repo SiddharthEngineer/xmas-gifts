@@ -3,7 +3,6 @@ import { Link, useParams } from "react-router-dom";
 import { api, errorMessage, type AddMembersResult, type AdminFamily as Family, type AdminMember } from "../api";
 import { ErrorState, Loading } from "../components/States";
 import AddRow from "../components/AddRow";
-import FamilyNuclear from "./AdminNuclear";
 
 type Confirm =
   | { kind: "archive" }
@@ -24,7 +23,6 @@ export default function AdminFamily() {
 }
 
 function FamilyDashboard({ id }: { id: string }) {
-  const [version, setVersion] = useState(0);
   const [family, setFamily] = useState<Family | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -54,11 +52,8 @@ function FamilyDashboard({ id }: { id: string }) {
     void reload();
   }, [reload]);
 
-  /** After a write in any section: reload the family and have every section reload too. */
-  const changed = useCallback(() => {
-    setVersion((v) => v + 1);
-    void reload();
-  }, [reload]);
+  /** After a write: reload the family. */
+  const changed = useCallback(() => void reload(), [reload]);
 
   /** Runs an admin action with one busy flag and one error line for the page. */
   async function run(action: () => Promise<void>) {
@@ -107,7 +102,6 @@ function FamilyDashboard({ id }: { id: string }) {
     if (c.kind === "archive")
       await run(async () => {
         show(await api.del<Family>(path));
-        setVersion((v) => v + 1);
       });
     else if (c.kind === "rotate") await setInvite({ rotate: true });
     else
@@ -260,7 +254,7 @@ function FamilyDashboard({ id }: { id: string }) {
               label="Member email"
               type="email"
               placeholder="ana@example.com"
-              hint="Adds one person to this family; then choose them below as a parent or household adult."
+              hint="Adds one person to this family; then choose them on Admin as a household adult."
               onAdd={addMember}
             />
           </tbody>
@@ -272,8 +266,6 @@ function FamilyDashboard({ id }: { id: string }) {
           </p>
         )}
       </section>
-
-      <FamilyNuclear family={family} version={version} onChanged={changed} />
 
       {confirm && (
         <div className="sheet-backdrop" onClick={(e) => e.target === e.currentTarget && setConfirm(null)}>
