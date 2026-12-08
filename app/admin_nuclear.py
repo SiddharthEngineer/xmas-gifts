@@ -133,15 +133,21 @@ def _rows(conn: Connection, ids) -> list:
         .order_by(nuclear_families.c.name, nuclear_families.c.id)).mappings().all()
 
 
-def _family_view(conn: Connection, family_id: int) -> dict:
-    """A family dashboard's households. An archived family keeps its stored associations (anchors and roster)."""
-    fam = _family(conn, family_id)
+def _dashboard_ids(conn: Connection, family_id: int, archived: bool) -> set[int]:
+    """The households a family dashboard shows: anchored, roster-linked and (unless archived) kid-linked."""
     ids = set(conn.execute(
         sa.select(nuclear_families.c.id).where(nuclear_families.c.admin_family_id == family_id)).scalars())
     ids |= _roster_linked_ids(conn, family_id)
-    archived = fam["archived_at"] is not None
     if not archived:
         ids |= {nf for nf, fams in _household_kid_families(conn).items() if family_id in fams}
+    return ids
+
+
+def _family_view(conn: Connection, family_id: int) -> dict:
+    """A family dashboard's households. An archived family keeps its stored associations (anchors and roster)."""
+    fam = _family(conn, family_id)
+    archived = fam["archived_at"] is not None
+    ids = _dashboard_ids(conn, family_id, archived)
     return {
         "family_id": family_id,
         "archived": archived,
