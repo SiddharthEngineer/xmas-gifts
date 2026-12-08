@@ -7,7 +7,7 @@ this file disagree, the plan wins for its own scope; if this file is ambiguous, 
 
 A tab on engineerfamily.net at `/wishlists/` ("Xmas Wishlists") that replaces the 2023 Streamlit app (`streamlit_app.py`,
 a Google Sheet with Name, Item, Description, Link, Claimed By). People sign in with the site's Google sign-in, belong to
-one or more **families** (created only by the admin), keep one wishlist each, create wishlists for their **kids**, and
+one or more **families** (created only by the admin), keep one wishlist each, keep their **kids'** wishlists (kids are created by the admin), and
 **claim** items on the lists of everyone they share a family with. Each giver tracks their claims on a private
 **shopping list** (Purchased, Shipped, Delivered). Owners never learn what has been claimed.
 
@@ -186,7 +186,7 @@ All JSON under `/wishlists/api`. Errors: `{"error": "<code>", "message": "<human
 | `PUT /ignores/{profile_id}` | viewer | `{ignored}` |
 | `GET /profiles/{id}?view=owner\|giver` | viewer / editor | `{profile:{id,name,kind,note,avatar_url}, can_edit, items:[…]}`; giver items add `claimed, claimed_by_me, claimed_by` (§6) |
 | `PATCH /profiles/{id}` | editor | name, note, avatar_url |
-| `POST /profiles` | signed in | create a kid `{name}`; creator becomes its first manager |
+| `POST /profiles` | admin | legacy: create a kid `{name}`; the admin becomes its first manager. 403 `forbidden` for anyone else (plan wishlists-18); admins normally use `POST /admin/kids` |
 | `DELETE /profiles/{id}` | kid manager | delete a kid (and its items) |
 | `GET/POST /profiles/{id}/managers`, `DELETE /profiles/{id}/managers/{email}` | kid manager | list / add `{email}` / remove (not the last one) |
 | `POST /profiles/{id}/items`, `PATCH /items/{id}`, `DELETE /items/{id}` | editor | create (position = end) / edit (sets edited_at) / soft delete |
@@ -224,7 +224,7 @@ Every page but the dashboard starts with a "← Return to Dashboard" link at the
 component); a family's admin dashboard instead starts with "← Return to Admin" (to `/admin`). The editor has no giver preview: you can't claim on your own list, so a giver's view of it adds nothing.
 
 1. **Dashboard `/`**: "Christmas {season}" header with "{done} of {total} done"; **My wishlists** bar (chips: "Me" and
-   each kid, each linking to its editor; "+ Add a kid"); **people table** (Name with avatar, family tags and a "kid" tag;
+   each kid, each linking to its editor; no kid creation: the admin adds kids in the household editor); **people table** (Name with avatar, family tags and a "kid" tag;
    Ideas; Status pill with its word; Ignore checkbox). Row click → `/p/:id`. Filters: All / Not started / In progress /
    Done; family picker when in more than one family. Ignored rows greyed and last. **Families** menu with Leave (confirm).
    **Shopping list** below: grouped by person; item (linked), price, Purchased / Shipped / Delivered checkboxes,
@@ -234,7 +234,7 @@ component); a family's admin dashboard instead starts with "← Return to Admin"
    Card: 4:3 image or gift-box placeholder, title, price, store (host of the url), description clamped to 3 lines, star
    for most wanted, quantity badge if > 1, **Visit store**, **Claim** / "Claimed" badge (dimmed) / "Claimed by you" +
    **Unclaim**. Sort menu: most wanted, price, newest. If the viewer can edit, an "Edit list" button.
-3. **Editor `/me` and `/p/:id/edit`** (owner view): switcher "Editing: Me ▾ / kid…"; **Add a gift** card first opening
+3. **Editor `/me` and `/p/:id/edit`** (owner view): switcher "Editing: Me ▾ / kid…" (no "+ Add a kid"; an old `?addKid=1` link is ignored); **Add a gift** card first opening
    a sheet (URL field that calls preview on paste and pre-fills; title, description, price, quantity, most wanted);
    cards edit in place, drag to reorder, delete with a confirm; note editor. Kid lists: **Kid settings** (rename, photo
    URL, co-managers add/remove, delete kid). **New-season pop-up** when `/review` has items: rows with Keep/Remove,

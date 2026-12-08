@@ -79,7 +79,7 @@ def world(app, client, headers):
         sign_in(client, headers, email)
     share_family(app, "ann@example.com", "bob@example.com", "cat@example.com")
     ann = sign_in(client, headers, "ann@example.com")["profile"]["id"]
-    tim = client.post(f"{API}/profiles", json={"name": "Tim"}, headers=headers("ann@example.com")).json()[
+    tim = client.post(f"{API}/profiles", json={"name": "Tim"}, headers=headers("ann@example.com", admin=True)).json()[
         "profile"]["id"]
     return {"ann": ann, "tim": tim}
 

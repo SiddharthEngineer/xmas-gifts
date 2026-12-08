@@ -13,7 +13,7 @@ from pydantic import BaseModel, StringConstraints, field_validator
 from sqlalchemy.engine import Connection
 
 from .admin import EMAIL_RE
-from .auth import User, current_user, normalize_email
+from .auth import User, current_user, normalize_email, require_admin
 from .db import claims, items, now_iso, profile_managers, profiles, users
 from .items import giver_items, http_url, owner_item, owner_items
 from .seasons import current_season, rollover
@@ -128,7 +128,9 @@ def update_profile(profile_id: int, body: ProfilePatch, request: Request,
 
 
 @router.post("/profiles", status_code=201)
-def create_kid(body: ProfileIn, request: Request, user: User = Depends(current_user)) -> dict:
+def create_kid(body: ProfileIn, request: Request, user: User = Depends(require_admin)) -> dict:
+    """Legacy kid creation, admin only (plan wishlists-18): the admin becomes the kid's first manager. Normal admin work
+    goes through `POST /admin/kids` from the household editor."""
     now = now_iso()
     with request.app.state.engine.begin() as conn:
         profile_id = conn.execute(profiles.insert().values(
