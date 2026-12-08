@@ -87,6 +87,7 @@ function FamilyDashboard({ id }: { id: string }) {
     const res = await api.post<AddMembersResult>(`${path}/members`, { emails: [email] });
     if (res.invalid.length > 0) return `${res.invalid[0]} isn't a valid email address.`;
     if (res.skipped.length > 0) return `${res.skipped[0]} is already a member.`;
+    if (res.added.length === 0) return "Nothing was added.";
     setAdded(res.added.join(", "));
     changed();
     return null;

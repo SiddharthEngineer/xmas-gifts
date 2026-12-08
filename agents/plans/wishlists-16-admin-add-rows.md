@@ -1,5 +1,5 @@
 # Plan: Inline add rows and return navigation
-**Status:** ❌ Not started
+**Status:** ✅ 2026-12-07 (all tasks done; preprod walk-through in Human test steps)
 **Risk:** review (admin flows and validation)
 **Queue:** yes
 
