@@ -1,9 +1,7 @@
 import { useNavigate } from "react-router-dom";
 import type { Me, Profile } from "../api";
 
-const ADD_KID = "?addKid=1";
-
-/** §11 item 3: "Editing: Me ▾" to jump between your own list and each kid's, plus "+ Add a kid". */
+/** §11 item 3: "Editing: Me ▾" to jump between your own list and each kid's. Kids are created by the admin (plan wishlists-18). */
 export function ListSwitcher({ me, current }: { me: Me; current: Profile }) {
   const navigate = useNavigate();
   const lists = [...(me.profile ? [{ id: me.profile.id, name: "Me", to: "/me" }] : []),
@@ -23,7 +21,6 @@ export function ListSwitcher({ me, current }: { me: Me; current: Profile }) {
             {l.name}
           </option>
         ))}
-        <option value={ADD_KID}>+ Add a kid</option>
       </select>
     </label>
   );
