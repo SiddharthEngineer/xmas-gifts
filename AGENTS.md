@@ -32,8 +32,12 @@ Each step runs once its part exists. CI runs it, then builds the Docker image an
 
 ## Rules
 - Public repo: never commit secrets, `.env` files or real people's data (the seed uses example.com addresses).
-- Work on a branch and open a PR to `main` (merge commits). A merge deploys nothing: engineerfamily's preprod picks up
+- A merge deploys nothing: engineerfamily's preprod picks up
   the newest tag; prod moves only through engineerfamily's `make prod-release` (the user's).
 - Never push tags, edit releases, deploy prod or touch `/srv` checkouts.
 - Spoilers are bugs: no response an owner (or a kid's manager in edit mode) receives may reveal claims. Claims are shared
   only within the giver's nuclear family, never with anyone inside it who receives the gift.
+
+## Landing changes
+
+Use the configured base branch. Push narrowly scoped docs, plans, and roadmap edits directly after validation with a normal fast-forward push. Use two substantive files and 25 changed lines as the ceiling, excluding plan bookkeeping. Changes to auth, permissions, data, CI, deploys, release controls, or runner behavior require a PR regardless of size. Once the installed release tooling supports direct code commits, small reversible runtime fixes can also go direct if they pass the same limits and risk gate. Merge reviewed PRs after independent review and green CI. Run any browser acceptance checks against the tagged release batch.
