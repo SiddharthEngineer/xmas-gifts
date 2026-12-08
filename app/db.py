@@ -93,6 +93,9 @@ nuclear_families = sa.Table(
     sa.Column("id", sa.Integer, primary_key=True),
     sa.Column("name", sa.String(200), nullable=False),
     sa.Column("created_at", sa.Text, nullable=False, default=now_iso),
+    # The family dashboard the household was created in or attached to (plan wishlists-15). Placement only: it changes
+    # no membership, visibility or claim sharing.
+    sa.Column("admin_family_id", sa.Integer, sa.ForeignKey("families.id", ondelete="SET NULL")),
 )
 
 nuclear_members = sa.Table(
@@ -194,9 +197,19 @@ def _m002_nuclear_families(conn: Connection) -> None:
         ))
 
 
+def _m003_nuclear_admin_family(conn: Connection) -> None:
+    columns = {c["name"] for c in sa.inspect(conn).get_columns("nuclear_families")}
+    if "admin_family_id" not in columns:
+        conn.execute(sa.text(
+            "ALTER TABLE nuclear_families ADD COLUMN admin_family_id INTEGER "
+            "REFERENCES families(id) ON DELETE SET NULL"
+        ))
+
+
 MIGRATIONS: list[Callable[[Connection], None]] = [
     _m001_initial,
     _m002_nuclear_families,
+    _m003_nuclear_admin_family,
 ]
 
 # Arbitrary constant key for pg_advisory_xact_lock, so two workers starting together don't race.
