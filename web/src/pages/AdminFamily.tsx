@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { Link, useParams } from "react-router-dom";
 import { api, errorMessage, type AddMembersResult, type AdminFamily as Family, type AdminMember } from "../api";
 import { ErrorState, Loading } from "../components/States";
-import BackToDashboard from "../components/BackToDashboard";
+import AddRow from "../components/AddRow";
 import FamilyKids from "./AdminKids";
 import FamilyNuclear from "./AdminNuclear";
 
@@ -15,11 +15,6 @@ type Confirm =
 function shortDate(iso: string): string {
   const d = new Date(iso);
   return Number.isNaN(d.getTime()) ? iso : d.toLocaleDateString();
-}
-
-/** Split the Add by email box on commas, semicolons and whitespace. */
-export function splitEmails(text: string): string[] {
-  return text.split(/[\s,;]+/).map((s) => s.trim()).filter(Boolean);
 }
 
 /** §11 item 4: /admin/families/:id, the family dashboard. Keyed by the id so moving to another family starts afresh
@@ -36,8 +31,7 @@ function FamilyDashboard({ id }: { id: string }) {
   const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [name, setName] = useState("");
-  const [emails, setEmails] = useState("");
-  const [added, setAdded] = useState<AddMembersResult | null>(null);
+  const [added, setAdded] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [copied, setCopied] = useState<"copied" | "manual" | null>(null);
   const linkField = useRef<HTMLInputElement>(null);
@@ -86,16 +80,17 @@ function FamilyDashboard({ id }: { id: string }) {
     void run(async () => show(await api.patch<Family>(path, { name: name.trim() })));
   }
 
-  function addMembers(e: FormEvent) {
-    e.preventDefault();
-    const list = splitEmails(emails);
-    if (list.length === 0) return;
-    void run(async () => {
-      const res = await api.post<AddMembersResult>(`${path}/members`, { emails: list });
-      setAdded(res);
-      setEmails("");
-      changed();
-    });
+  /** The Members table's add row: one address, sent as a one-element list. Null when added (pending until they sign
+   * in); otherwise the reason, and the row keeps the address. */
+  async function addMember(email: string): Promise<string | null> {
+    setAdded(null);
+    const res = await api.post<AddMembersResult>(`${path}/members`, { emails: [email] });
+    if (res.invalid.length > 0) return `${res.invalid[0]} isn't a valid email address.`;
+    if (res.skipped.length > 0) return `${res.skipped[0]} is already a member.`;
+    if (res.added.length === 0) return "Nothing was added.";
+    setAdded(res.added.join(", "));
+    changed();
+    return null;
   }
 
   function setInvite(body: { enabled?: boolean; rotate?: boolean }) {
@@ -141,16 +136,13 @@ function FamilyDashboard({ id }: { id: string }) {
 
   return (
     <main className="page admin">
-      <BackToDashboard />
+      <Link className="back-link" to="/admin">
+        ← Return to Admin
+      </Link>
       <header className="section-head">
         <h1>
           {family.name} {archived && <span className="tag">archived</span>}
         </h1>
-        <nav className="chips">
-          <Link className="chip" to="/admin">
-            All families
-          </Link>
-        </nav>
       </header>
 
       {actionError && (
@@ -225,68 +217,60 @@ function FamilyDashboard({ id }: { id: string }) {
 
       <section className="card stack" aria-labelledby="members-title">
         <h2 id="members-title">Members ({family.members.length})</h2>
-        {family.members.length === 0 ? (
-          <p className="muted">Nobody yet.</p>
-        ) : (
-          <table className="admin-table">
-            <thead>
+        <table className="admin-table">
+          <thead>
+            <tr>
+              <th>Email</th>
+              <th>Name</th>
+              <th className="col-via">Via</th>
+              <th>Joined</th>
+              <th>
+                <span className="visually-hidden">Remove</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {family.members.length === 0 && (
               <tr>
-                <th>Email</th>
-                <th>Name</th>
-                <th className="col-via">Via</th>
-                <th>Joined</th>
-                <th>
-                  <span className="visually-hidden">Remove</span>
-                </th>
+                <td colSpan={5} className="muted">
+                  Nobody yet.
+                </td>
               </tr>
-            </thead>
-            <tbody>
-              {family.members.map((m) => (
-                <tr key={m.email}>
-                  <td className="cell-email">{m.email}</td>
-                  <td>{m.name ?? <span className="muted">not signed in yet</span>}</td>
-                  <td className="cell-nowrap col-via">{m.source}</td>
-                  <td className="cell-nowrap">{shortDate(m.joined_at)}</td>
-                  <td className="cell-nowrap">
-                    <button
-                      type="button"
-                      className="link-button"
-                      disabled={busy}
-                      onClick={() => setConfirm({ kind: "remove", member: m })}
-                    >
-                      Remove
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
-
-        <form className="stack" onSubmit={addMembers}>
-          <label className="field">
-            Add by email
-            <textarea
-              className="input textarea"
-              rows={3}
-              placeholder={"ana@example.com, ben@example.com"}
-              value={emails}
-              onChange={(e) => setEmails(e.target.value)}
+            )}
+            {family.members.map((m) => (
+              <tr key={m.email}>
+                <td className="cell-email">{m.email}</td>
+                <td>{m.name ?? <span className="muted">not signed in yet</span>}</td>
+                <td className="cell-nowrap col-via">{m.source}</td>
+                <td className="cell-nowrap">{shortDate(m.joined_at)}</td>
+                <td className="cell-nowrap">
+                  <button
+                    type="button"
+                    className="link-button"
+                    disabled={busy}
+                    onClick={() => setConfirm({ kind: "remove", member: m })}
+                  >
+                    Remove
+                  </button>
+                </td>
+              </tr>
+            ))}
+            <AddRow
+              colSpan={5}
+              action="Add member"
+              label="Member email"
+              type="email"
+              placeholder="ana@example.com"
+              hint="Adds one person to this family; then choose them below as a parent or household adult."
+              onAdd={addMember}
             />
-          </label>
-          <p className="field-hint">Adds people to this family. Separate addresses with commas or new lines; then choose them below as parents or household adults.</p>
-          <div className="form-actions">
-            <button type="submit" className="button button-primary button-small" disabled={busy || !emails.trim()}>
-              Add
-            </button>
-          </div>
-        </form>
+          </tbody>
+        </table>
+
         {added && (
-          <ul className="add-result" aria-live="polite">
-            <li>Added: {added.added.length ? added.added.join(", ") : "none"}</li>
-            {added.skipped.length > 0 && <li>Skipped (already members): {added.skipped.join(", ")}</li>}
-            {added.invalid.length > 0 && <li className="error">Invalid: {added.invalid.join(", ")}</li>}
-          </ul>
+          <p className="muted" role="status">
+            Added {added}.
+          </p>
         )}
       </section>
 
