@@ -221,7 +221,7 @@ Every page loads the site header: `<script src="/shared/site-header.js" defer></
 `<ef-site-header active="wishlists"></ef-site-header>` at the top (engineerfamily adds the tab). Mobile-first; check
 390 px and 1280 px.
 Every page but the dashboard starts with a "← Return to Dashboard" link at the top left, above its heading (one shared
-component). The editor has no giver preview: you can't claim on your own list, so a giver's view of it adds nothing.
+component); a family's admin dashboard instead starts with "← Return to Admin" (to `/admin`). The editor has no giver preview: you can't claim on your own list, so a giver's view of it adds nothing.
 
 1. **Dashboard `/`**: "Christmas {season}" header with "{done} of {total} done"; **My wishlists** bar (chips: "Me" and
    each kid, each linking to its editor; "+ Add a kid"); **people table** (Name with avatar, family tags and a "kid" tag;
@@ -239,9 +239,14 @@ component). The editor has no giver preview: you can't claim on your own list, s
    cards edit in place, drag to reorder, delete with a confirm; note editor. Kid lists: **Kid settings** (rename, photo
    URL, co-managers add/remove, delete kid). **New-season pop-up** when `/review` has items: rows with Keep/Remove,
    Keep all, Remove all, Done.
-4. **Admin `/admin`** (admin only, else 404 page): families list + New family, and the season **overview** table
-   below it (loads on its own). Each family opens its **dashboard** `/admin/families/:id`: rename, archive, members
-   table with Remove, Add by email (comma/newline separated; the only way to add people to the family), invite link
+4. **Admin `/admin`** (admin only, else 404 page): one **Families** table whose last row adds a family, and the season
+   **overview** table below it (loads on its own). Admin tables add through an **expandable last row**: a full-width
+   "+ Add …" button (there even when the table is empty) that opens one field with Add and Cancel in the row; the
+   field takes focus, Enter adds, Escape cancels, focus returns to the button on cancel or success, the value stays
+   on an error, and a second submit waits for the first. Each family opens its **dashboard** `/admin/families/:id`
+   (plan wishlists-16: "← Return to Admin" is its only way back): rename, archive, members table with Remove and a
+   "+ Add member" row (one email per add, sent as a one-element list; the only way to add people to the family; an
+   existing member or an invalid address is reported in the row), invite link
    Copy / Turn off-on / Rotate; **Kids**: the family's kids (seen through a parent, or with a pending parent on the
    roster) with their parents ("not signed in yet" when pending), Remove (confirm), Add parent from the roster, and
    New kid (name, at least one parent ticked from the roster); **Nuclear families**: the dashboard's households (plan

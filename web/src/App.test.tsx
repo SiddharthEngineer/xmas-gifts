@@ -201,24 +201,124 @@ describe("admin", () => {
     expect(link.value).toBe(`${window.location.origin}/wishlists/join/tok1`);
   });
 
-  it("adds people by email and shows added, skipped and invalid", async () => {
-    let sent: unknown = null;
+  /** Serve the family dashboard, answering each POST to the members API from `answers` in turn; returns the bodies. */
+  function serveMembers(answers: [number, unknown][]) {
+    const sent: unknown[] = [];
     vi.stubGlobal("fetch", vi.fn(async (url: RequestInfo | URL, init?: RequestInit) => {
       const path = String(url).replace("/wishlists/api", "");
-      if (init?.method === "POST") sent = JSON.parse(String(init.body));
-      const body = path === "/me" ? ADMIN : init?.method === "POST"
-        ? { added: ["cy@example.com"], skipped: ["ann@example.com"], invalid: ["nope"] } : dashboardRead(path);
-      return new Response(JSON.stringify(body), { status: 200 });
+      let status = 200;
+      let body: unknown = path === "/me" ? ADMIN : dashboardRead(path);
+      if (init?.method === "POST" && path === "/admin/families/1/members") {
+        sent.push(JSON.parse(String(init.body)));
+        [status, body] = answers.shift() ?? [500, { error: "internal", message: "No answer." }];
+      }
+      return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
     }));
+    return sent;
+  }
+
+  it("adds one member from the Members table's last row and keeps the address on duplicate or invalid", async () => {
+    const sent = serveMembers([
+      [200, { added: [], skipped: ["ann@example.com"], invalid: [] }],
+      [200, { added: [], skipped: [], invalid: ["nope"] }],
+      [200, { added: ["cy@example.com"], skipped: [], invalid: [] }],
+    ]);
     visit("/admin/families/1");
-    fireEvent.change(await screen.findByRole("textbox", { name: "Add by email" }), {
-      target: { value: "cy@example.com,\nann@example.com, nope" },
-    });
+    expect(screen.queryByRole("textbox", { name: "Add by email" })).toBeNull();
+    const open = await screen.findByRole("button", { name: "+ Add member" });
+    expect(open.closest("tr")?.querySelector("td")?.getAttribute("colspan")).toBe("5");
+    fireEvent.click(open);
+    const field = screen.getByRole("textbox", { name: "Member email" }) as HTMLInputElement;
+    expect(document.activeElement).toBe(field);
+
+    fireEvent.change(field, { target: { value: "ann@example.com" } });
+    fireEvent.submit(field.closest("form")!);
+    expect(await screen.findByText("ann@example.com is already a member.")).toBeTruthy();
+    expect(field.value).toBe("ann@example.com");
+
+    fireEvent.change(field, { target: { value: "nope" } });
+    fireEvent.submit(field.closest("form")!);
+    expect(await screen.findByText("nope isn't a valid email address.")).toBeTruthy();
+    expect(field.value).toBe("nope");
+
+    fireEvent.change(field, { target: { value: "cy@example.com" } });
     fireEvent.click(screen.getByRole("button", { name: "Add" }));
-    expect(await screen.findByText("Added: cy@example.com")).toBeTruthy();
-    expect(screen.getByText("Skipped (already members): ann@example.com")).toBeTruthy();
-    expect(screen.getByText("Invalid: nope")).toBeTruthy();
-    expect(sent).toEqual({ emails: ["cy@example.com", "ann@example.com", "nope"] });
+    expect(await screen.findByText("Added cy@example.com.")).toBeTruthy();
+    expect(sent).toEqual([{ emails: ["ann@example.com"] }, { emails: ["nope"] }, { emails: ["cy@example.com"] }]);
+    expect(screen.queryByRole("textbox", { name: "Member email" })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "+ Add member" }));
+  });
+
+  it("keeps the member address on a failed add, and cancels with Escape or Cancel", async () => {
+    const sent = serveMembers([[400, { error: "bad_request", message: "Try again." }]]);
+    visit("/admin/families/1");
+    fireEvent.click(await screen.findByRole("button", { name: "+ Add member" }));
+    let field = screen.getByRole("textbox", { name: "Member email" }) as HTMLInputElement;
+    fireEvent.change(field, { target: { value: "dee@example.com" } });
+    fireEvent.submit(field.closest("form")!);
+    fireEvent.submit(field.closest("form")!);
+    expect(await screen.findByText("Try again.")).toBeTruthy();
+    expect(sent).toHaveLength(1);
+    expect(field.value).toBe("dee@example.com");
+
+    fireEvent.keyDown(field, { key: "Escape" });
+    expect(screen.queryByRole("textbox", { name: "Member email" })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "+ Add member" }));
+
+    fireEvent.click(screen.getByRole("button", { name: "+ Add member" }));
+    field = screen.getByRole("textbox", { name: "Member email" }) as HTMLInputElement;
+    expect(field.value).toBe("");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("textbox", { name: "Member email" })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "+ Add member" }));
+    expect(sent).toHaveLength(1);
+  });
+
+  it("returns to Admin from a family, with no All families link", async () => {
+    serve((_m, path) => (path === "/me" ? [200, ADMIN] : [200, dashboardRead(path)]));
+    visit("/admin/families/1");
+    const back = await screen.findByRole("link", { name: "← Return to Admin" });
+    expect(back.getAttribute("href")).toBe("/wishlists/admin");
+    expect(screen.queryByRole("link", { name: "← Return to Dashboard" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "All families" })).toBeNull();
+  });
+
+  it("adds a family from the Families table's last row, even with no families yet", async () => {
+    let families: unknown[] = [];
+    const calls = serve((method, path) => {
+      if (path === "/me") return [200, ADMIN];
+      if (path === "/admin/overview") return [200, { season: 2026, profiles: [] }];
+      if (method === "POST" && path === "/admin/families") {
+        families = [{ ...FAMILY, id: 9, name: "QC", member_count: 0 }];
+        return [200, { ...FAMILY, id: 9, name: "QC", members: [] }];
+      }
+      return [200, { families }];
+    });
+    visit("/admin");
+    expect(await screen.findByText("No families yet.")).toBeTruthy();
+    expect(screen.getAllByRole("heading", { name: "Families" })).toHaveLength(1);
+    expect(screen.queryByRole("heading", { name: "New family" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "All families" })).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "+ Add family" }));
+    let field = screen.getByRole("textbox", { name: "Family name" }) as HTMLInputElement;
+    expect(document.activeElement).toBe(field);
+    fireEvent.change(field, { target: { value: "Temp" } });
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(screen.queryByRole("textbox", { name: "Family name" })).toBeNull();
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "+ Add family" }));
+    expect(calls).not.toContain("POST /admin/families");
+
+    fireEvent.click(screen.getByRole("button", { name: "+ Add family" }));
+    field = screen.getByRole("textbox", { name: "Family name" }) as HTMLInputElement;
+    expect(field.value).toBe("");
+    fireEvent.change(field, { target: { value: "QC" } });
+    fireEvent.submit(field.closest("form")!);
+    expect(await screen.findByRole("link", { name: "QC" })).toBeTruthy();
+    expect(calls.filter((c) => c === "POST /admin/families")).toHaveLength(1);
+    await waitFor(() => expect(screen.queryByRole("textbox", { name: "Family name" })).toBeNull());
+    expect(document.activeElement).toBe(screen.getByRole("button", { name: "+ Add family" }));
+    expect(window.location.pathname).toBe("/wishlists/admin");
   });
 
   it("confirms before rotating the invite link", async () => {
