@@ -160,6 +160,19 @@ describe("admin", () => {
     ],
     kids: [{ id: 5, name: "Bo", parents: ["ann@example.com"] }],
   };
+  const KIDS = {
+    kids: [{ id: 5, name: "Bo", avatar_url: null, families: ["Smiths"],
+             parents: [{ email: "ann@example.com", name: "Ann", signed_in: true }] }],
+  };
+  const NUCLEAR_VIEW = { family_id: 1, archived: false, nuclear_families: [], unlinked: [] };
+
+  /** The family dashboard's reads: the family, every kid, and its households. */
+  function dashboardRead(path: string): unknown {
+    if (path === "/admin/kids") return KIDS;
+    if (path === "/admin/nuclear-families?family_id=1") return NUCLEAR_VIEW;
+    if (path === "/admin/nuclear-families") return [];
+    return FAMILY;
+  }
 
   it("shows Page not found on /admin to a non-admin, and no Admin link on the dashboard", async () => {
     const calls = serve(() => [200, IN_FAMILY]);
@@ -179,10 +192,11 @@ describe("admin", () => {
   });
 
   it("lists members, kids through parents and the invite link", async () => {
-    serve((_m, path) => (path === "/me" ? [200, ADMIN] : [200, FAMILY]));
+    serve((_m, path) => (path === "/me" ? [200, ADMIN] : [200, dashboardRead(path)]));
     visit("/admin/families/1");
     expect(await screen.findByText("not signed in yet")).toBeTruthy();
-    expect(screen.getByText("via ann@example.com")).toBeTruthy();
+    const parents = await screen.findByRole("list", { name: "Bo's parents" });
+    expect(parents.textContent).toContain("Ann · ann@example.com");
     const link = screen.getByRole("textbox", { name: "Invite link" }) as HTMLInputElement;
     expect(link.value).toBe(`${window.location.origin}/wishlists/join/tok1`);
   });
@@ -193,7 +207,7 @@ describe("admin", () => {
       const path = String(url).replace("/wishlists/api", "");
       if (init?.method === "POST") sent = JSON.parse(String(init.body));
       const body = path === "/me" ? ADMIN : init?.method === "POST"
-        ? { added: ["cy@example.com"], skipped: ["ann@example.com"], invalid: ["nope"] } : FAMILY;
+        ? { added: ["cy@example.com"], skipped: ["ann@example.com"], invalid: ["nope"] } : dashboardRead(path);
       return new Response(JSON.stringify(body), { status: 200 });
     }));
     visit("/admin/families/1");
@@ -210,7 +224,8 @@ describe("admin", () => {
   it("confirms before rotating the invite link", async () => {
     const calls = serve((method, path) =>
       path === "/me" ? [200, ADMIN]
-        : method === "POST" ? [200, { invite_url: "/wishlists/join/tok2", invite_enabled: true }] : [200, FAMILY]);
+        : method === "POST" ? [200, { invite_url: "/wishlists/join/tok2", invite_enabled: true }]
+          : [200, dashboardRead(path)]);
     visit("/admin/families/1");
     fireEvent.click(await screen.findByRole("button", { name: "Rotate" }));
     expect(screen.getByText("The old link stops working.")).toBeTruthy();
