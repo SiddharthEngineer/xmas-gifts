@@ -4,6 +4,12 @@ returns claims (§6).
 A nuclear family is a household: its adults (`nuclear_members`, one nuclear family per email) manage its kids
 (`profiles.nuclear_family_id`) alongside each kid's own parents (`profile_managers`). A kid always keeps at least one
 parent row, so taking it out of its household (or deleting the household) never leaves it unmanaged.
+
+Family dashboards (plan wishlists-15): a household may be anchored to the family dashboard it was created in
+(`admin_family_id`). That is placement only; membership, visibility and claim sharing ignore it. A family's dashboard
+lists its anchored households plus every household linked to it by an adult on its roster (by email, pending or not) or
+by a live kid the family can see (§5). Households anchored nowhere and linked to no active family are offered for
+recovery so an admin can attach one to a dashboard.
 """
 
 import sqlalchemy as sa
@@ -11,12 +17,13 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 from sqlalchemy.engine import Connection
 
-from .admin import EMAIL_RE, MembersIn, Name
+from .admin import EMAIL_RE, MembersIn, Name, _family
 from .admin_kids import _live_kid
 from .auth import normalize_email, require_admin
-from .db import nuclear_families, nuclear_members, now_iso, profile_managers, profiles, users
+from .db import families, memberships, nuclear_families, nuclear_members, now_iso, profile_managers, profiles, users
 from .families import drop_unviewable_claims
 from .profiles import drop_unviewable_kid_claims
+from .visibility import profile_family_ids
 
 router = APIRouter(prefix="/wishlists/api/admin", dependencies=[Depends(require_admin)])
 
@@ -25,6 +32,17 @@ NOT_FOUND = {"error": "not_found", "message": "No such nuclear family."}
 
 class NuclearIn(BaseModel):
     name: Name
+
+
+class NuclearCreateIn(NuclearIn):
+    family_id: int | None = None
+
+
+class AttachIn(BaseModel):
+    family_id: int
+
+
+ARCHIVED = {"error": "archived", "message": "That family is archived."}
 
 
 def _nuclear(conn: Connection, nf_id: int):
@@ -75,19 +93,105 @@ def _json(conn: Connection, row) -> dict:
     }
 
 
+def _roster_linked_ids(conn: Connection, family_id: int | None = None) -> set[int]:
+    """Households with an adult on the roster of this family (or, with None, of any active family), by email."""
+    query = (
+        sa.select(nuclear_members.c.nuclear_family_id)
+        .join(memberships, sa.func.lower(memberships.c.email) == sa.func.lower(nuclear_members.c.email))
+    )
+    if family_id is None:
+        query = query.join(families, families.c.id == memberships.c.family_id).where(families.c.archived_at.is_(None))
+    else:
+        query = query.where(memberships.c.family_id == family_id)
+    return set(conn.execute(query).scalars())
+
+
+def _household_kid_families(conn: Connection) -> dict[int, set[int]]:
+    """For every live kid in a household: household id -> the active families that can see one of its kids (§5)."""
+    rows = conn.execute(
+        sa.select(profiles.c.id, profiles.c.nuclear_family_id).where(
+            profiles.c.kind == "kid", profiles.c.nuclear_family_id.is_not(None),
+            profiles.c.id.in_(sa.select(profile_managers.c.profile_id)))
+    ).all()
+    linked: dict[int, set[int]] = {}
+    for kid_id, nf_id in rows:
+        linked.setdefault(nf_id, set()).update(profile_family_ids(conn, kid_id))
+    return linked
+
+
+def _unlinked_ids(conn: Connection) -> set[int]:
+    """Legacy households: anchored to no dashboard and linked to no active family."""
+    unanchored = set(conn.execute(
+        sa.select(nuclear_families.c.id).where(nuclear_families.c.admin_family_id.is_(None))).scalars())
+    linked = _roster_linked_ids(conn) | {nf for nf, fams in _household_kid_families(conn).items() if fams}
+    return unanchored - linked
+
+
+def _rows(conn: Connection, ids) -> list:
+    return conn.execute(
+        sa.select(nuclear_families).where(nuclear_families.c.id.in_(ids))
+        .order_by(nuclear_families.c.name, nuclear_families.c.id)).mappings().all()
+
+
+def _family_view(conn: Connection, family_id: int) -> dict:
+    """A family dashboard's households. An archived family keeps its stored associations (anchors and roster)."""
+    fam = _family(conn, family_id)
+    ids = set(conn.execute(
+        sa.select(nuclear_families.c.id).where(nuclear_families.c.admin_family_id == family_id)).scalars())
+    ids |= _roster_linked_ids(conn, family_id)
+    archived = fam["archived_at"] is not None
+    if not archived:
+        ids |= {nf for nf, fams in _household_kid_families(conn).items() if family_id in fams}
+    return {
+        "family_id": family_id,
+        "archived": archived,
+        "nuclear_families": [{**_json(conn, row), "anchored": row["admin_family_id"] == family_id}
+                             for row in _rows(conn, ids)],
+        "unlinked": [] if archived else [_json(conn, row) for row in _rows(conn, _unlinked_ids(conn))],
+    }
+
+
+def _active_family(conn: Connection, family_id: int):
+    fam = _family(conn, family_id)
+    if fam["archived_at"] is not None:
+        raise HTTPException(409, detail=ARCHIVED)
+    return fam
+
+
 @router.get("/nuclear-families")
-def list_nuclear(request: Request) -> list[dict]:
+def list_nuclear(request: Request, family_id: int | None = None) -> list[dict] | dict:
+    """Every household (a list), or with `family_id` that family's dashboard view
+    `{family_id, archived, nuclear_families:[… + anchored], unlinked:[…]}`."""
     with request.app.state.engine.connect() as conn:
+        if family_id is not None:
+            return _family_view(conn, family_id)
         rows = conn.execute(
             sa.select(nuclear_families).order_by(nuclear_families.c.name, nuclear_families.c.id)).mappings().all()
         return [_json(conn, row) for row in rows]
 
 
 @router.post("/nuclear-families", status_code=201)
-def create_nuclear(body: NuclearIn, request: Request) -> dict:
+def create_nuclear(body: NuclearCreateIn, request: Request) -> dict:
+    """Create a household; with `family_id` it is anchored to that (active) family's dashboard."""
     with request.app.state.engine.begin() as conn:
+        if body.family_id is not None:
+            _active_family(conn, body.family_id)
         nf_id = conn.execute(nuclear_families.insert().values(
-            name=body.name, created_at=now_iso())).inserted_primary_key[0]
+            name=body.name, created_at=now_iso(), admin_family_id=body.family_id)).inserted_primary_key[0]
+        return _json(conn, _nuclear(conn, nf_id))
+
+
+@router.post("/nuclear-families/{nf_id}/attach")
+def attach_nuclear(nf_id: int, body: AttachIn, request: Request) -> dict:
+    """Anchor a legacy (unlinked) household to a family dashboard. Changes no members, kids or claims."""
+    with request.app.state.engine.begin() as conn:
+        _nuclear(conn, nf_id)
+        _active_family(conn, body.family_id)
+        if nf_id not in _unlinked_ids(conn):
+            raise HTTPException(409, detail={"error": "linked",
+                                              "message": "That household already shows on a family dashboard."})
+        conn.execute(nuclear_families.update().where(nuclear_families.c.id == nf_id)
+                     .values(admin_family_id=body.family_id))
         return _json(conn, _nuclear(conn, nf_id))
 
 

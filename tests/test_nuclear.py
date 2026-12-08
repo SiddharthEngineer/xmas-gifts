@@ -30,19 +30,37 @@ def _version_1_engine(tmp_path):
 def test_migrates_a_version_1_database_and_again_is_a_no_op(tmp_path):
     engine = _version_1_engine(tmp_path)
     assert "nuclear_family_id" not in {c["name"] for c in sa.inspect(engine).get_columns("profiles")}
-    assert migrate(engine) == 2
-    assert migrate(engine) == 2
+    assert migrate(engine) == 3
+    assert migrate(engine) == 3
     inspector = sa.inspect(engine)
     assert NUCLEAR_TABLES <= set(inspector.get_table_names())
     assert "nuclear_family_id" in {c["name"] for c in inspector.get_columns("profiles")}
     with engine.connect() as conn:
-        assert conn.execute(sa.select(sa.func.count()).select_from(schema_version)).scalar() == 2
+        assert conn.execute(sa.select(sa.func.count()).select_from(schema_version)).scalar() == 3
 
 
-def test_fresh_database_migrates_to_version_2(tmp_path):
+def test_fresh_database_migrates_to_version_3(tmp_path):
     engine = make_engine(f"sqlite:///{tmp_path / 'fresh.db'}")
-    assert migrate(engine) == 2
-    assert migrate(engine) == 2
+    assert migrate(engine) == 3
+    assert migrate(engine) == 3
+    assert "admin_family_id" in {c["name"] for c in sa.inspect(engine).get_columns("nuclear_families")}
+
+
+def test_migrates_a_version_2_database_keeping_households(tmp_path):
+    """Migration 3 adds the dashboard anchor to existing households, leaving them unanchored."""
+    engine = make_engine(f"sqlite:///{tmp_path / 'v2.db'}")
+    old = sa.MetaData()
+    for table in metadata.sorted_tables:
+        sa.Table(table.name, old, *[c._copy() for c in table.columns if c.name != "admin_family_id"])
+    with engine.begin() as conn:
+        old.create_all(conn)
+        for version in (1, 2):
+            conn.execute(schema_version.insert().values(version=version, applied_at=now_iso()))
+        conn.execute(sa.text("INSERT INTO nuclear_families (name, created_at) VALUES ('Old', 'x')"))
+    assert migrate(engine) == 3
+    assert migrate(engine) == 3
+    with engine.connect() as conn:
+        assert conn.execute(sa.text("SELECT name, admin_family_id FROM nuclear_families")).all() == [("Old", None)]
 
 
 # --- Task 2: kid management and visibility -------------------------------------------------------------------------
@@ -313,5 +331,160 @@ def test_removal_drops_claims_givers_can_no_longer_reach(app, client, admin, hea
     with app.state.engine.connect() as conn:
         assert conn.execute(sa.select(sa.func.count()).select_from(claims)).scalar() == 0
     responses.append(client.get(NF, headers=admin))
+    for r in responses:
+        assert not {k for k in keys(r.json()) if "claim" in k}
+
+
+# --- wishlists-15: family dashboards ------------------------------------------------------------------------------
+
+def make_family(client, admin, name, emails=()) -> int:
+    r = client.post(f"{ADMIN}/families", json={"name": name}, headers=admin)
+    assert r.status_code == 201, r.text
+    fam = r.json()["id"]
+    if emails:
+        r = client.post(f"{ADMIN}/families/{fam}/members", json={"emails": list(emails)}, headers=admin)
+        assert r.status_code == 200, r.text
+    return fam
+
+
+def dashboard(client, admin, fam) -> dict:
+    r = client.get(NF, params={"family_id": fam}, headers=admin)
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def names(view, key="nuclear_families") -> list[str]:
+    return [n["name"] for n in view[key]]
+
+
+def test_dashboard_routes_need_the_admin(client, admin, headers):
+    fam = make_family(client, admin, "Smiths")
+    nf = create_nuclear(client, admin)
+    ann = headers("ann@example.com")
+    assert client.get(NF, params={"family_id": fam}, headers=ann).status_code == 403
+    assert client.post(NF, json={"name": "X", "family_id": fam}, headers=ann).status_code == 403
+    assert client.post(f"{NF}/{nf['id']}/attach", json={"family_id": fam}, headers=ann).status_code == 403
+
+
+def test_new_household_is_anchored_and_shows_while_empty(client, admin):
+    fam = make_family(client, admin, "Smiths")
+    other = make_family(client, admin, "Joneses")
+    nf = client.post(NF, json={"name": "Empty", "family_id": fam}, headers=admin)
+    assert nf.status_code == 201 and nf.json()["members"] == [] and nf.json()["kids"] == []
+    view = dashboard(client, admin, fam)
+    assert view["family_id"] == fam and view["archived"] is False
+    assert view["nuclear_families"] == [{**nf.json(), "anchored": True}]
+    assert view["unlinked"] == []
+    assert dashboard(client, admin, other)["nuclear_families"] == []
+    # The unfiltered contract is unchanged.
+    assert client.get(NF, headers=admin).json() == [nf.json()]
+
+
+def test_missing_and_archived_families(client, admin):
+    fam = make_family(client, admin, "Smiths")
+    nf = client.post(NF, json={"name": "Kept", "family_id": fam}, headers=admin).json()
+    assert client.get(NF, params={"family_id": 999}, headers=admin).status_code == 404
+    r = client.post(NF, json={"name": "X", "family_id": 999}, headers=admin)
+    assert r.status_code == 404 and r.json()["error"] == "not_found"
+
+    assert client.delete(f"{ADMIN}/families/{fam}", headers=admin).status_code == 200
+    r = client.post(NF, json={"name": "X", "family_id": fam}, headers=admin)
+    assert r.status_code == 409 and r.json()["error"] == "archived"
+    view = dashboard(client, admin, fam)
+    assert view["archived"] is True and names(view) == ["Kept"] and view["unlinked"] == []
+    assert [n["name"] for n in client.get(NF, headers=admin).json()] == ["Kept"]
+    assert nf["id"] == view["nuclear_families"][0]["id"]
+
+
+def test_pending_roster_adult_links_household(client, admin):
+    fam = make_family(client, admin, "Smiths", emails=["Pat@Example.com"])
+    other = make_family(client, admin, "Joneses", emails=["zed@example.com"])
+    nf = create_nuclear(client, admin, name="Pats")  # unanchored
+    client.post(f"{NF}/{nf['id']}/members", json={"emails": ["pat@example.com"]}, headers=admin)
+    view = dashboard(client, admin, fam)
+    assert names(view) == ["Pats"] and view["nuclear_families"][0]["anchored"] is False
+    assert view["nuclear_families"][0]["members"] == [{"email": "pat@example.com", "name": None, "signed_in": False}]
+    assert dashboard(client, admin, other)["nuclear_families"] == []
+
+
+def test_household_shows_on_every_relevant_dashboard(client, admin, headers):
+    """A household spanning two families shows on both; an unrelated family sees none of it."""
+    for email in ("ann@example.com", "bob@example.com", "kim@example.com"):
+        sign_in(client, headers, email)
+    smiths = make_family(client, admin, "Smiths", emails=["ann@example.com"])
+    joneses = make_family(client, admin, "Joneses", emails=["bob@example.com"])
+    grans = make_family(client, admin, "Grans", emails=["kim@example.com"])
+    unrelated = make_family(client, admin, "Others", emails=["zed@example.com"])
+    nf = client.post(NF, json={"name": "Shared", "family_id": smiths}, headers=admin).json()
+    client.post(f"{NF}/{nf['id']}/members", json={"emails": ["ann@example.com", "bob@example.com"]}, headers=admin)
+    # A kid whose parent kim isn't in the household: the Grans see it, so its household shows there too.
+    kid = create_kid(client, admin, emails=("kim@example.com",))
+    client.put(f"{NF}/{nf['id']}/kids/{kid}", headers=admin)
+
+    assert dashboard(client, admin, smiths)["nuclear_families"][0]["anchored"] is True
+    assert dashboard(client, admin, joneses)["nuclear_families"][0]["anchored"] is False
+    assert names(dashboard(client, admin, grans)) == ["Shared"]
+    assert dashboard(client, admin, unrelated)["nuclear_families"] == []
+    assert dashboard(client, admin, unrelated)["unlinked"] == []
+
+
+def test_legacy_recovery_and_attach(app, client, admin, headers):
+    sign_in(client, headers, "ann@example.com")
+    sign_in(client, headers, "dan@example.com")
+    fam = make_family(client, admin, "Smiths", emails=["ann@example.com"])
+    other = make_family(client, admin, "Joneses")
+    kid = create_kid(client, admin, emails=("ann@example.com",))
+    legacy = create_nuclear(client, admin, name="Legacy")
+    client.post(f"{NF}/{legacy['id']}/members", json={"emails": ["dan@example.com"]}, headers=admin)
+    linked = create_nuclear(client, admin, name="Linked")
+    client.put(f"{NF}/{linked['id']}/kids/{kid}", headers=admin)
+
+    view = dashboard(client, admin, fam)
+    assert names(view) == ["Linked"] and names(view, "unlinked") == ["Legacy"]
+    assert names(dashboard(client, admin, other), "unlinked") == ["Legacy"]
+
+    r = client.post(f"{NF}/{linked['id']}/attach", json={"family_id": other}, headers=admin)
+    assert r.status_code == 409 and r.json()["error"] == "linked"
+    assert client.post(f"{NF}/{legacy['id']}/attach", json={"family_id": 999}, headers=admin).status_code == 404
+    assert client.post(f"{NF}/999/attach", json={"family_id": fam}, headers=admin).status_code == 404
+
+    with app.state.engine.connect() as conn:
+        before = conn.execute(sa.select(nuclear_members)).all(), conn.execute(sa.select(profiles)).all()
+    r = client.post(f"{NF}/{legacy['id']}/attach", json={"family_id": fam}, headers=admin)
+    assert r.status_code == 200 and r.json() == legacy | {"members": r.json()["members"]}
+    with app.state.engine.connect() as conn:
+        after = conn.execute(sa.select(nuclear_members)).all(), conn.execute(sa.select(profiles)).all()
+    assert before == after
+    view = dashboard(client, admin, fam)
+    assert names(view) == ["Legacy", "Linked"] and view["unlinked"] == []
+    assert dashboard(client, admin, other)["unlinked"] == []
+
+    archived = make_family(client, admin, "Gone")
+    client.delete(f"{ADMIN}/families/{archived}", headers=admin)
+    lone = create_nuclear(client, admin, name="Lone")
+    r = client.post(f"{NF}/{lone['id']}/attach", json={"family_id": archived}, headers=admin)
+    assert r.status_code == 409 and r.json()["error"] == "archived"
+
+
+def test_dashboard_households_keep_claim_semantics(app, client, admin, headers):
+    """Anchoring changes nothing about claims; cleanup on removal works as before and no response mentions claims."""
+    for email in ("ann@example.com", "bob@example.com", "dan@example.com"):
+        sign_in(client, headers, email)
+    kid = create_kid(client, admin)
+    fam = make_family(client, admin, "Bobs", emails=["dan@example.com", "bob@example.com"])
+    nf = client.post(NF, json={"name": "Anchored", "family_id": fam}, headers=admin).json()
+    client.post(f"{NF}/{nf['id']}/members", json={"emails": ["bob@example.com"]}, headers=admin)
+    client.put(f"{NF}/{nf['id']}/kids/{kid}", headers=admin)
+    item = client.post(f"{API}/profiles/{kid}/items", json={"title": "Kite"}, headers=headers("ann@example.com"))
+    assert client.post(f"{API}/items/{item.json()['id']}/claim",
+                       headers=headers("dan@example.com")).status_code in (200, 201)
+    responses = [client.get(NF, params={"family_id": fam}, headers=admin)]
+    with app.state.engine.connect() as conn:
+        assert conn.execute(sa.select(sa.func.count()).select_from(claims)).scalar() == 1
+    responses.append(client.delete(f"{NF}/{nf['id']}/members/bob@example.com", headers=admin))
+    with app.state.engine.connect() as conn:
+        assert conn.execute(sa.select(sa.func.count()).select_from(claims)).scalar() == 0
+    responses.append(client.get(NF, params={"family_id": fam}, headers=admin))
+    assert names(responses[-1].json()) == ["Anchored"]  # still anchored with no link left
     for r in responses:
         assert not {k for k in keys(r.json()) if "claim" in k}

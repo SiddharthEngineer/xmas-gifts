@@ -209,6 +209,6 @@ def test_long_header_name_is_trimmed(client, headers):
 
 def test_migrate_twice_is_a_no_op(app, client):
     engine = app.state.engine  # the client already ran migrate at startup
-    assert migrate(engine) == 2
-    assert migrate(engine) == 2
-    assert count(app, schema_version) == 2
+    assert migrate(engine) == 3
+    assert migrate(engine) == 3
+    assert count(app, schema_version) == 3

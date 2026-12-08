@@ -3,6 +3,8 @@ import { Link, useParams } from "react-router-dom";
 import { api, errorMessage, type AddMembersResult, type AdminFamily as Family, type AdminMember } from "../api";
 import { ErrorState, Loading } from "../components/States";
 import BackToDashboard from "../components/BackToDashboard";
+import FamilyKids from "./AdminKids";
+import FamilyNuclear from "./AdminNuclear";
 
 type Confirm =
   | { kind: "archive" }
@@ -20,9 +22,15 @@ export function splitEmails(text: string): string[] {
   return text.split(/[\s,;]+/).map((s) => s.trim()).filter(Boolean);
 }
 
-/** §11 item 4: /admin/families/:id. */
+/** §11 item 4: /admin/families/:id, the family dashboard. Keyed by the id so moving to another family starts afresh
+ * (no state from the previous family survives). */
 export default function AdminFamily() {
   const { id = "" } = useParams();
+  return <FamilyDashboard key={id} id={id} />;
+}
+
+function FamilyDashboard({ id }: { id: string }) {
+  const [version, setVersion] = useState(0);
   const [family, setFamily] = useState<Family | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -53,6 +61,12 @@ export default function AdminFamily() {
     void reload();
   }, [reload]);
 
+  /** After a write in any section: reload the family and have every section reload too. */
+  const changed = useCallback(() => {
+    setVersion((v) => v + 1);
+    void reload();
+  }, [reload]);
+
   /** Runs an admin action with one busy flag and one error line for the page. */
   async function run(action: () => Promise<void>) {
     setBusy(true);
@@ -80,7 +94,7 @@ export default function AdminFamily() {
       const res = await api.post<AddMembersResult>(`${path}/members`, { emails: list });
       setAdded(res);
       setEmails("");
-      show(await api.get<Family>(path));
+      changed();
     });
   }
 
@@ -96,12 +110,16 @@ export default function AdminFamily() {
     if (!confirm) return;
     const c = confirm;
     setConfirm(null);
-    if (c.kind === "archive") await run(async () => show(await api.del<Family>(path)));
+    if (c.kind === "archive")
+      await run(async () => {
+        show(await api.del<Family>(path));
+        setVersion((v) => v + 1);
+      });
     else if (c.kind === "rotate") await setInvite({ rotate: true });
     else
       await run(async () => {
         await api.del(`${path}/members/${encodeURIComponent(c.member.email)}`);
-        show(await api.get<Family>(path));
+        changed();
       });
   }
 
@@ -256,7 +274,7 @@ export default function AdminFamily() {
               onChange={(e) => setEmails(e.target.value)}
             />
           </label>
-          <p className="field-hint">Separate addresses with commas or new lines.</p>
+          <p className="field-hint">Adds people to this family. Separate addresses with commas or new lines; then choose them below as parents or household adults.</p>
           <div className="form-actions">
             <button type="submit" className="button button-primary button-small" disabled={busy || !emails.trim()}>
               Add
@@ -272,25 +290,8 @@ export default function AdminFamily() {
         )}
       </section>
 
-      <section className="card stack" aria-labelledby="kids-title">
-        <h2 id="kids-title">Kids</h2>
-        <p className="field-hint">
-          Kids belong to a family through their parents. <Link to="/admin/kids">Manage kids and parents</Link>
-        </p>
-        {family.kids.length === 0 ? (
-          <p className="muted">No kids.</p>
-        ) : (
-          <ul className="managers">
-            {family.kids.map((k) => (
-              <li key={k.id}>
-                <span className="manager-text">
-                  {k.name} <span className="muted">via {k.parents.join(", ")}</span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+      <FamilyKids family={family} version={version} onChanged={changed} />
+      <FamilyNuclear family={family} version={version} onChanged={changed} />
 
       {confirm && (
         <div className="sheet-backdrop" onClick={(e) => e.target === e.currentTarget && setConfirm(null)}>

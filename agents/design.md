@@ -79,7 +79,7 @@ All ids are integers; timestamps are ISO-8601 UTC text (works on sqlite and Post
 | `profile_managers` | profile_id, email, user_id NULL, added_by, added_at; PK (profile_id, email) | Only for kid profiles; a kid's managers are its parents. The admin can create a kid (`created_by`) and add its managers (`added_by`) without being a manager |
 | `families` | id, name, slug UNIQUE, invite_token UNIQUE, invite_enabled BOOL default true, created_at, archived_at NULL | |
 | `memberships` | family_id, email, user_id NULL, source (`admin`/`link`), joined_at; PK (family_id, email) | |
-| `nuclear_families` | id, name, created_at | A household (§5); `families` stay the extended families |
+| `nuclear_families` | id, name, created_at, admin_family_id NULL (families, ON DELETE SET NULL) | A household (§5); `families` stay the extended families. `admin_family_id` is the family dashboard it was created in or attached to: placement only, no visibility or claims |
 | `nuclear_members` | nuclear_family_id (CASCADE), email PK, user_id NULL, added_at | The household's adults. Email is the key, so a person is in at most one nuclear family; pending until sign-in, like `memberships` |
 | `items` | id, profile_id, season, title, description default '', url NULL, price_cents NULL, currency default 'USD', image_url NULL, quantity default 1, most_wanted BOOL default false, position INT, status (`active`/`pending_review`/`deleted`), created_at, edited_at | |
 | `claims` | id, item_id NULL, recipient_profile_id, giver_id (user), season, custom_title NULL, custom_url NULL, price_cents NULL, claimed_at, purchased_at NULL, shipped_at NULL, delivered_at NULL, closed BOOL default false | One open claim per item: UNIQUE (item_id) where item_id is not null and not closed (enforce in a transaction; a partial index on Postgres is fine) |
@@ -208,7 +208,9 @@ All JSON under `/wishlists/api`. Errors: `{"error": "<code>", "message": "<human
 | `POST /admin/kids/{id}/parents` `{email}` | admin | add a parent (pending until they sign in); idempotent. `{kid}` |
 | `DELETE /admin/kids/{id}/parents/{email}` | admin | remove a parent (§6 claim cleanup); 409 `last_parent` if no manager row would be left. `{kid}` |
 | `GET /admin/nuclear-families` | admin | `[{id, name, members:[{email, name, signed_in}], kids:[{id, name}]}]` by name. No claims |
-| `POST /admin/nuclear-families` `{name}`, `PATCH/DELETE /admin/nuclear-families/{id}` | admin | create (201) / rename / delete (its kids keep their parents and leave it; §6 claim cleanup) |
+| `GET /admin/nuclear-families?family_id=` | admin | a family dashboard: `{family_id, archived, nuclear_families:[… + anchored], unlinked:[…]}`. Households anchored to the family, or linked to it by an adult on its roster (by email, pending too) or by a live kid it can see (§5); one household can show on several dashboards. An archived family shows its anchored and roster-linked households. `unlinked`: households anchored nowhere and linked to no active family (empty when archived). 404 if no such family |
+| `POST /admin/nuclear-families/{id}/attach` `{family_id}` | admin | anchor an `unlinked` household to an active family; changes no members, kids or claims. 409 `linked` if it isn't unlinked, 409 `archived`, 404 |
+| `POST /admin/nuclear-families` `{name, family_id?}`, `PATCH/DELETE /admin/nuclear-families/{id}` | admin | create (201; anchored to `family_id`, 404 if missing, 409 `archived`) / rename / delete (its kids keep their parents and leave it; §6 claim cleanup) |
 | `POST /admin/nuclear-families/{id}/members` `{emails:[…]}` | admin | `{added, skipped, invalid, elsewhere}`; `elsewhere` = already in another nuclear family, not moved |
 | `DELETE /admin/nuclear-families/{id}/members/{email}` | admin | remove an adult (§6 claim cleanup) |
 | `PUT/DELETE /admin/nuclear-families/{id}/kids/{profile_id}` | admin | put a live kid in (moving it from any other) / take it out; 409 `no_parent` if it has no manager row of its own |
@@ -237,14 +239,18 @@ component). The editor has no giver preview: you can't claim on your own list, s
    cards edit in place, drag to reorder, delete with a confirm; note editor. Kid lists: **Kid settings** (rename, photo
    URL, co-managers add/remove, delete kid). **New-season pop-up** when `/review` has items: rows with Keep/Remove,
    Keep all, Remove all, Done.
-4. **Admin `/admin`** (admin only, else 404 page): families list + New family; `/admin/families/:id`: rename, archive,
-   members table with Remove, Add by email (comma/newline separated), invite link Copy / Turn off-on / Rotate, kids
-   listed through parents with a "Manage kids and parents" link; `/admin/overview` table; `/admin/kids` (Kids chip):
-   New kid (name, parents' emails, comma/newline separated) and a card per kid with its parents ("not signed in yet"
-   when pending), Remove (confirm) and Add parent; `/admin/nuclear` (Nuclear families chip, beside Kids): create, and
-   a card per nuclear family with Rename, Delete (confirm), its adults (Remove with a confirm; add by email, with
-   "already in another nuclear family" reported) and its kids (Take out with a confirm; a picker of every live kid to
-   put in, saying when a kid moves from another household).
+4. **Admin `/admin`** (admin only, else 404 page): families list + New family, and the season **overview** table
+   below it (loads on its own). Each family opens its **dashboard** `/admin/families/:id`: rename, archive, members
+   table with Remove, Add by email (comma/newline separated; the only way to add people to the family), invite link
+   Copy / Turn off-on / Rotate; **Kids**: the family's kids (seen through a parent, or with a pending parent on the
+   roster) with their parents ("not signed in yet" when pending), Remove (confirm), Add parent from the roster, and
+   New kid (name, at least one parent ticked from the roster); **Nuclear families**: the dashboard's households (plan
+   wishlists-15, §10) with Rename, Delete (confirm), adults (Remove with a confirm; add from the roster, an adult
+   already in a household shown as a conflict and not sent) and kids (Take out with a confirm; put in one of the
+   family's kids, confirming first when it moves from another household), Create (anchored here) and, when there are
+   any, **Unlinked households** to attach. Pickers label people "Name (email)" or "email · not signed in yet". An
+   archived family's dashboard shows its households without changes. The old `/admin/overview`, `/admin/kids` and
+   `/admin/nuclear` redirect to `/admin`.
 5. **Join `/join/:token`**: signed out → "Sign in with Google to join {family}" linking to
    `{login_url}?next=/wishlists/join/{token}`; signed in → "Join {family}?" + member count + Join → dashboard; already a
    member → redirect to dashboard; dead link → "This invite link isn't active. Ask Siddharth for a new one."

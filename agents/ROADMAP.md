@@ -30,7 +30,7 @@ Status: ⏳ queued · 🔄 in progress · 🟡 code done, user steps pending · 
 | W12 | Admin adds kids and chooses their parents (Admin → Kids) | [wishlists-12-admin-kids](plans/wishlists-12-admin-kids.md) | review | 🔄 PR open | - |
 | W13 | Nuclear families 1/2: data, kid management, admin page | [wishlists-13-nuclear-1-admin](plans/wishlists-13-nuclear-1-admin.md) | review | 🔄 PR open | W12 |
 | W14 | Nuclear families 2/2: shared claims, shopping list and status | [wishlists-14-nuclear-2-shared-claims](plans/wishlists-14-nuclear-2-shared-claims.md) | review | 🔄 PR open | W13 |
-| W15 | Consolidate wishlist admin around family dashboards | [wishlists-15-admin-family-dashboard](plans/wishlists-15-admin-family-dashboard.md) | review | ⏳ | W14 |
+| W15 | Consolidate wishlist admin around family dashboards | [wishlists-15-admin-family-dashboard](plans/wishlists-15-admin-family-dashboard.md) | review | 🔄 PR open | W14 |
 
 Then engineerfamily's `wishlists-1-service` and `wishlists-2-route` deploy it to preprod (tracked in engineerfamily's ROADMAP).
 
