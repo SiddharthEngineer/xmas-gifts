@@ -1,5 +1,5 @@
 # Plan: Compact nuclear family editor and kid creation
-**Status:** ❌ Not started
+**Status:** 🚧 In progress
 **Risk:** review (admin flows and validation)
 **Queue:** yes after wishlists-16-admin-add-rows
 **Depends on:** wishlists-16-admin-add-rows
@@ -17,7 +17,7 @@ Make each nuclear family a compact expandable panel. Create and manage kids with
 **Files:** app/admin_kids.py (modify), tests/test_admin_kids.py (modify)
 **What:** Extend the admin create-kid request with optional family_id and nuclear_family_id as a required pair when either is supplied. Validate the active family, the household association under the same scope rules as the dashboard, and parent emails against the current family roster. Reuse existing lookup and eligibility logic where practical. Carry out kid creation, parent inserts and the household assignment in the same transaction so errors never leave a stray kid. Preserve at least one directly selected parent, pending roster adults, legacy admin calls without the new fields, existing edit access, and claim privacy. Reject unauthorized, missing, archived and unrelated targets. Preserve existing household adult and kid move semantics.
 **Validate:** `scripts/validate.sh` passes. Cover both request shapes, pending parents, forbidden or unrelated targets, missing IDs and rollback on invalid input.
-**Status:** ❌
+**Status:** ✅ 2026-12-07
 
 ### Task 2: Consolidate household and kid controls
 **Runs:** unattended

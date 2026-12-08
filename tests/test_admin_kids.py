@@ -150,3 +150,88 @@ def test_responses_never_mention_claims(app, client, admin, headers):
     for body in bodies:
         assert not any("claim" in k.lower() for k in keys(body))
         assert "claim" not in json.dumps(body).lower()
+
+
+# Plan wishlists-17: create a kid straight into a household on a family's dashboard, in one write.
+
+def household_setup(client, admin, members=("ann@example.com", "bob@example.com")) -> tuple[int, int]:
+    fam = client.post(f"{ADMIN}/families", json={"name": "Smiths"}, headers=admin).json()["id"]
+    assert client.post(f"{ADMIN}/families/{fam}/members", json={"emails": list(members)},
+                       headers=admin).status_code == 200
+    nf = client.post(f"{ADMIN}/nuclear-families", json={"name": "Ann's house", "family_id": fam}, headers=admin)
+    assert nf.status_code == 201, nf.text
+    return fam, nf.json()["id"]
+
+
+def kid_count(app) -> int:
+    with app.state.engine.connect() as conn:
+        return conn.execute(sa.select(sa.func.count()).select_from(profiles).where(profiles.c.kind == "kid")).scalar()
+
+
+def test_create_into_household_with_pending_parent(app, client, admin, headers):
+    sign_in(client, headers, "ann@example.com", name="Ann")
+    fam, nf = household_setup(client, admin)
+    r = client.post(f"{ADMIN}/kids", json={"name": "Tim", "parent_emails": ["bob@example.com", "Ann@example.com"],
+                                           "family_id": fam, "nuclear_family_id": nf}, headers=admin)
+    assert r.status_code == 201, r.text
+    body = r.json()
+    assert [p["email"] for p in body["kid"]["parents"]] == ["ann@example.com", "bob@example.com"]
+    assert body["nuclear_family"]["id"] == nf
+    assert body["nuclear_family"]["kids"] == [{"id": body["kid"]["id"], "name": "Tim"}]
+    with app.state.engine.connect() as conn:
+        assert conn.execute(sa.select(profiles.c.nuclear_family_id)
+                            .where(profiles.c.id == body["kid"]["id"])).scalar() == nf
+    view = client.get(f"{ADMIN}/nuclear-families", params={"family_id": fam}, headers=admin).json()
+    assert view["nuclear_families"][0]["kids"] == [{"id": body["kid"]["id"], "name": "Tim"}]
+    assert "claim" not in json.dumps(body).lower()
+
+
+def test_legacy_shape_still_leaves_kid_without_household(app, client, admin):
+    kid = create_kid(client, admin)
+    with app.state.engine.connect() as conn:
+        assert conn.execute(sa.select(profiles.c.nuclear_family_id).where(profiles.c.id == kid["id"])).scalar() is None
+
+
+def test_household_target_refusals_roll_back(app, client, admin, headers):
+    fam, nf = household_setup(client, admin)
+    other = client.post(f"{ADMIN}/families", json={"name": "Joneses"}, headers=admin).json()["id"]
+    stray = client.post(f"{ADMIN}/nuclear-families", json={"name": "Elsewhere", "family_id": other},
+                        headers=admin).json()["id"]
+    archived = client.post(f"{ADMIN}/families", json={"name": "Old"}, headers=admin).json()["id"]
+    client.post(f"{ADMIN}/families/{archived}/members", json={"emails": ["ann@example.com"]}, headers=admin)
+    client.delete(f"{ADMIN}/families/{archived}", headers=admin)
+    base = {"name": "Tim", "parent_emails": ["ann@example.com"]}
+    cases = [
+        ({"family_id": fam}, 422, "invalid"),
+        ({"nuclear_family_id": nf}, 422, "invalid"),
+        ({"family_id": 9999, "nuclear_family_id": nf}, 404, "not_found"),
+        ({"family_id": fam, "nuclear_family_id": 9999}, 404, "not_found"),
+        ({"family_id": archived, "nuclear_family_id": nf}, 409, "archived"),
+        ({"family_id": fam, "nuclear_family_id": stray}, 409, "unrelated"),
+        ({"family_id": fam, "nuclear_family_id": nf, "parent_emails": ["cat@example.com"]}, 422, "not_member"),
+        ({"family_id": fam, "nuclear_family_id": nf, "parent_emails": ["ann@example.com", "cat@example.com"]},
+         422, "not_member"),
+        ({"family_id": fam, "nuclear_family_id": nf, "parent_emails": [" "]}, 422, "invalid"),
+    ]
+    for extra, status, error in cases:
+        r = client.post(f"{ADMIN}/kids", json={**base, **extra}, headers=admin)
+        assert r.status_code == status, (extra, r.text)
+        assert r.json()["error"] == error, extra
+    assert kid_count(app) == 0
+    with app.state.engine.connect() as conn:
+        assert conn.execute(sa.select(sa.func.count()).select_from(profile_managers)).scalar() == 0
+    r = client.post(f"{ADMIN}/kids", json={**base, "family_id": fam, "nuclear_family_id": nf},
+                    headers=headers("ann@example.com"))
+    assert r.status_code == 403
+    assert kid_count(app) == 0
+
+
+def test_create_into_roster_linked_household(app, client, admin):
+    """A household not anchored here still counts when one of its adults is on this family's roster."""
+    fam, _ = household_setup(client, admin)
+    loose = client.post(f"{ADMIN}/nuclear-families", json={"name": "Loose"}, headers=admin).json()["id"]
+    client.post(f"{ADMIN}/nuclear-families/{loose}/members", json={"emails": ["bob@example.com"]}, headers=admin)
+    r = client.post(f"{ADMIN}/kids", json={"name": "Sue", "parent_emails": ["bob@example.com"],
+                                           "family_id": fam, "nuclear_family_id": loose}, headers=admin)
+    assert r.status_code == 201, r.text
+    assert r.json()["nuclear_family"]["kids"][0]["name"] == "Sue"

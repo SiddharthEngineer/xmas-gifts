@@ -13,7 +13,7 @@ from sqlalchemy.engine import Connection
 
 from .admin import EMAIL_RE
 from .auth import User, normalize_email, require_admin
-from .db import families, now_iso, profile_managers, profiles, users
+from .db import families, memberships, now_iso, profile_managers, profiles, users
 from .profiles import ProfileName, _managers, drop_unviewable_kid_claims
 from .visibility import profile_family_ids
 
@@ -25,6 +25,9 @@ KID_NOT_FOUND = {"error": "not_found", "message": "No such kid."}
 class KidIn(BaseModel):
     name: ProfileName
     parent_emails: list[str]
+    # Optional, but a pair: create the kid straight into a household shown on this family's dashboard (plan 17).
+    family_id: int | None = None
+    nuclear_family_id: int | None = None
 
 
 class ParentIn(BaseModel):
@@ -86,13 +89,42 @@ def create_kid(body: KidIn, request: Request, admin: User = Depends(require_admi
     emails = list(dict.fromkeys(_valid_email(raw) for raw in body.parent_emails if raw.strip()))
     if not emails:
         raise HTTPException(422, detail={"error": "invalid", "message": "Give at least one parent's email."})
+    if (body.family_id is None) != (body.nuclear_family_id is None):
+        raise HTTPException(422, detail={"error": "invalid",
+                                          "message": "Give both a family and a nuclear family, or neither."})
     now = now_iso()
+    # One transaction: any refusal below rolls back the kid, its parent rows and its household placement together.
     with request.app.state.engine.begin() as conn:
+        if body.family_id is not None:
+            _check_household_target(conn, body.family_id, body.nuclear_family_id, emails)
         kid_id = conn.execute(profiles.insert().values(
-            display_name=body.name, kind="kid", created_by=admin.id, created_at=now)).inserted_primary_key[0]
+            display_name=body.name, kind="kid", created_by=admin.id, created_at=now,
+            nuclear_family_id=body.nuclear_family_id)).inserted_primary_key[0]
         for email in emails:
             _add_parent(conn, kid_id, email, admin)
-        return {"kid": _kid_json(conn, _live_kid(conn, kid_id))}
+        result = {"kid": _kid_json(conn, _live_kid(conn, kid_id))}
+        if body.nuclear_family_id is not None:
+            from .admin_nuclear import _json, _nuclear
+            result["nuclear_family"] = _json(conn, _nuclear(conn, body.nuclear_family_id))
+        return result
+
+
+def _check_household_target(conn: Connection, family_id: int, nf_id: int, emails: list[str]) -> None:
+    """The family must be active, the household one its dashboard shows, and every parent on its roster (pending
+    members too). 404 for a missing family or household, 409 `archived` / `unrelated`, 422 `not_member`."""
+    # Imported here: admin_nuclear imports this module.
+    from .admin_nuclear import _active_family, _dashboard_ids, _nuclear
+    _active_family(conn, family_id)
+    _nuclear(conn, nf_id)
+    if nf_id not in _dashboard_ids(conn, family_id, archived=False):
+        raise HTTPException(409, detail={"error": "unrelated",
+                                          "message": "That nuclear family isn't on this family's dashboard."})
+    roster = {normalize_email(e) for e in conn.execute(
+        sa.select(memberships.c.email).where(memberships.c.family_id == family_id)).scalars()}
+    outside = [e for e in emails if e not in roster]
+    if outside:
+        raise HTTPException(422, detail={"error": "not_member",
+                                          "message": f"Not in this family: {', '.join(outside)}"})
 
 
 @router.post("/kids/{kid_id}/parents")
