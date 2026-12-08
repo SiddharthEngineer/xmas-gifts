@@ -2,8 +2,9 @@
 returns claims (§6).
 
 A nuclear family is a household: its adults (`nuclear_members`, one nuclear family per email) manage its kids
-(`profiles.nuclear_family_id`) alongside each kid's own parents (`profile_managers`). A kid always keeps at least one
-parent row, so taking it out of its household (or deleting the household) never leaves it unmanaged.
+(`profiles.nuclear_family_id`) alongside each kid's own parents (`profile_managers`). A kid lives only in a household:
+the admin adds kids here (a new name creates the kid, with the household's adults as its parents), and taking a kid out
+of its household, or deleting the household, deletes the kid (`profiles.soft_delete_kid`).
 
 Family dashboards (plan wishlists-15): a household may be anchored to the family dashboard it was created in
 (`admin_family_id`). That is placement only; membership, visibility and claim sharing ignore it. A family's dashboard
@@ -18,11 +19,12 @@ from pydantic import BaseModel
 from sqlalchemy.engine import Connection
 
 from .admin import EMAIL_RE, MembersIn, Name, _family
-from .admin_kids import _live_kid
-from .auth import normalize_email, require_admin
-from .db import families, memberships, nuclear_families, nuclear_members, now_iso, profile_managers, profiles, users
+from .admin_kids import _add_parent, _live_kid
+from .auth import User, normalize_email, require_admin
+from .db import (families, items, memberships, nuclear_families, nuclear_members, now_iso, profile_managers, profiles,
+                 users)
 from .families import drop_unviewable_claims
-from .profiles import drop_unviewable_kid_claims
+from .profiles import ProfileName, drop_unviewable_kid_claims, soft_delete_kid
 from .visibility import profile_family_ids
 
 router = APIRouter(prefix="/wishlists/api/admin", dependencies=[Depends(require_admin)])
@@ -36,6 +38,10 @@ class NuclearIn(BaseModel):
 
 class NuclearCreateIn(NuclearIn):
     family_id: int | None = None
+
+
+class KidNameIn(BaseModel):
+    name: ProfileName
 
 
 class AttachIn(BaseModel):
@@ -79,8 +85,11 @@ def _json(conn: Connection, row) -> dict:
         .where(nuclear_members.c.nuclear_family_id == row["id"])
         .order_by(nuclear_members.c.email)
     ).mappings().all()
+    # A kid's ideas: its items not deleted, any season (removing the kid deletes them, so the UI warns first).
+    ideas = sa.select(sa.func.count()).where(items.c.profile_id == profiles.c.id, items.c.status != "deleted") \
+        .scalar_subquery()
     kids = conn.execute(
-        sa.select(profiles.c.id, profiles.c.display_name)
+        sa.select(profiles.c.id, profiles.c.display_name, ideas.label("ideas"))
         .where(profiles.c.kind == "kid", profiles.c.nuclear_family_id == row["id"])
         .order_by(profiles.c.display_name, profiles.c.id)
     ).all()
@@ -89,7 +98,7 @@ def _json(conn: Connection, row) -> dict:
         "name": row["name"],
         "members": [{"email": m["email"], "name": m["profile_name"] or m["display_name"],
                      "signed_in": m["user_id"] is not None} for m in members],
-        "kids": [{"id": kid_id, "name": name} for kid_id, name in kids],
+        "kids": [{"id": kid_id, "name": name, "ideas": n} for kid_id, name, n in kids],
     }
 
 
@@ -211,15 +220,15 @@ def rename_nuclear(nf_id: int, body: NuclearIn, request: Request) -> dict:
 
 @router.delete("/nuclear-families/{nf_id}")
 def delete_nuclear(nf_id: int, request: Request) -> dict:
-    """Its kids keep their own parent rows and leave the household; its members are free to join another."""
+    """Its kids are deleted with it (a kid lives only in a household); its members are free to join another."""
     with request.app.state.engine.begin() as conn:
         _nuclear(conn, nf_id)
         kid_ids, user_ids = _kid_ids(conn, nf_id), _member_user_ids(conn, nf_id)
-        # Explicit rather than relying on ON DELETE, so it doesn't depend on sqlite's foreign_keys pragma.
-        conn.execute(profiles.update().where(profiles.c.nuclear_family_id == nf_id).values(nuclear_family_id=None))
+        for kid_id in kid_ids:
+            soft_delete_kid(conn, kid_id)
         conn.execute(nuclear_members.delete().where(nuclear_members.c.nuclear_family_id == nf_id))
         conn.execute(nuclear_families.delete().where(nuclear_families.c.id == nf_id))
-        _cleanup(conn, user_ids, kid_ids)
+        _cleanup(conn, user_ids, [])
     return {"deleted": nf_id}
 
 
@@ -278,22 +287,37 @@ def put_kid(nf_id: int, kid_id: int, request: Request) -> dict:
         return _json(conn, _nuclear(conn, nf_id))
 
 
-@router.delete("/nuclear-families/{nf_id}/kids/{kid_id}")
-def remove_kid(nf_id: int, kid_id: int, request: Request) -> dict:
-    """Take a kid out; refused (409 `no_parent`) if it has no parent row of its own, since it would then be unmanaged."""
+@router.post("/nuclear-families/{nf_id}/kids", status_code=201)
+def create_kid(nf_id: int, body: KidNameIn, request: Request, admin: User = Depends(require_admin)) -> dict:
+    """Create a kid in this household, its adults as the kid's parents. A kid's name is its identifier, so a name a
+    live kid already has (ignoring case) is refused (409 `exists`): put that kid in instead."""
     with request.app.state.engine.begin() as conn:
         _nuclear(conn, nf_id)
-        # Lock the kid so a concurrent parent removal can't race the check below (no-op on sqlite).
+        emails = list(conn.execute(sa.select(nuclear_members.c.email).where(
+            nuclear_members.c.nuclear_family_id == nf_id).order_by(nuclear_members.c.email)).scalars())
+        if not emails:
+            raise HTTPException(409, detail={"error": "no_adults", "message": "Add an adult before adding a kid."})
+        taken = conn.execute(sa.select(profiles.c.id).where(
+            profiles.c.kind == "kid", sa.func.lower(profiles.c.display_name) == body.name.lower(),
+            profiles.c.id.in_(sa.select(profile_managers.c.profile_id))).limit(1)).first()
+        if taken is not None:
+            raise HTTPException(409, detail={"error": "exists", "message": f"There is already a kid named {body.name}."})
+        kid_id = conn.execute(profiles.insert().values(
+            display_name=body.name, kind="kid", created_by=admin.id, created_at=now_iso(),
+            nuclear_family_id=nf_id)).inserted_primary_key[0]
+        for email in emails:
+            _add_parent(conn, kid_id, email, admin)
+        return _json(conn, _nuclear(conn, nf_id))
+
+
+@router.delete("/nuclear-families/{nf_id}/kids/{kid_id}")
+def remove_kid(nf_id: int, kid_id: int, request: Request) -> dict:
+    """Take a kid out, which deletes it (a kid lives only in a household): its items go, and nobody sees it again."""
+    with request.app.state.engine.begin() as conn:
+        _nuclear(conn, nf_id)
         found = conn.execute(sa.select(profiles.c.id).where(
-            profiles.c.id == kid_id, profiles.c.kind == "kid", profiles.c.nuclear_family_id == nf_id)
-            .with_for_update()).first()
+            profiles.c.id == kid_id, profiles.c.kind == "kid", profiles.c.nuclear_family_id == nf_id)).first()
         if found is None:
             raise HTTPException(404, detail={"error": "not_found", "message": "That kid isn't in this nuclear family."})
-        has_parent = conn.execute(sa.select(profile_managers.c.email)
-                                  .where(profile_managers.c.profile_id == kid_id).limit(1)).first()
-        if has_parent is None:
-            raise HTTPException(409, detail={"error": "no_parent",
-                                              "message": "Give this kid a parent before taking it out."})
-        conn.execute(profiles.update().where(profiles.c.id == kid_id).values(nuclear_family_id=None))
-        drop_unviewable_kid_claims(conn, kid_id)
+        soft_delete_kid(conn, kid_id)
         return _json(conn, _nuclear(conn, nf_id))

@@ -23,6 +23,7 @@ from . import items as items_api
 from . import preview as preview_api
 from . import profiles as profiles_api
 from .db import families, make_engine, memberships, migrate, profiles
+from .seasons import current_season, idea_counts
 from .visibility import managed_kid_ids
 
 WEB_DIST = Path(__file__).resolve().parent.parent / "web" / "dist"
@@ -67,13 +68,15 @@ def me(request: Request, user: User | None = Depends(optional_user)) -> dict:
             .where(memberships.c.user_id == user.id, families.c.archived_at.is_(None))
             .order_by(families.c.name, families.c.id)
         ).mappings().all()
+        # Own and managed lists only: counts of items, never anything about claims.
+        ideas = idea_counts(conn, [profile["id"], *(k["id"] for k in kids)], current_season(settings=settings))
     return {
         "signed_in": True,
         "email": user.email,
         "name": user.name,
         "admin": user.admin,
-        "profile": profiles_api.profile_json(profile),
-        "kids": [profiles_api.profile_json(k) for k in kids],
+        "profile": {**profiles_api.profile_json(profile), "ideas": ideas.get(profile["id"], 0)},
+        "kids": [{**profiles_api.profile_json(k), "ideas": ideas.get(k["id"], 0)} for k in kids],
         "families": [{"id": f["id"], "name": f["name"]} for f in fams],
         "login_url": _login_url(settings),
     }

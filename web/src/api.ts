@@ -69,6 +69,8 @@ export interface Profile {
   kind: ProfileKind;
   note: string | null;
   avatar_url: string | null;
+  /** In `/me` only: active ideas this season on this list. */
+  ideas?: number;
 }
 
 export interface Family {
@@ -236,7 +238,8 @@ export interface NuclearFamily {
   id: number;
   name: string;
   members: AdminKidParent[];
-  kids: { id: number; name: string }[];
+  /** `ideas`: the kid's items that aren't deleted (removing the kid deletes them). */
+  kids: { id: number; name: string; ideas: number }[];
 }
 
 export interface AddNuclearMembersResult extends AddMembersResult {

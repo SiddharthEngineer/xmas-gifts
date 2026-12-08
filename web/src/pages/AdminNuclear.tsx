@@ -7,18 +7,43 @@ import {
   type FamilyNuclearView,
   type NuclearFamily,
 } from "../api";
+import AddRow from "../components/AddRow";
 import ConfirmSheet from "../components/ConfirmSheet";
-import { KidParents, ParentPicker, type Run } from "./AdminKids";
-import { familyKids, personLabel, type SectionProps } from "./adminRoster";
+import { type Run } from "./AdminKids";
+import { personLabel, type SectionProps } from "./adminRoster";
 
 const PATH = "/admin/nuclear-families";
 
 type Confirm =
   | { kind: "delete"; nf: NuclearFamily }
   | { kind: "member"; nf: NuclearFamily; email: string; label: string }
-  | { kind: "kid"; nf: NuclearFamily; kid: { id: number; name: string } }
-  | { kind: "move"; nf: NuclearFamily; kid: { id: number; name: string }; from: string }
-  | { kind: "parent"; kid: AdminKid; email: string; label: string };
+  | { kind: "kid"; nf: NuclearFamily; kid: NuclearKid }
+  | { kind: "move"; nf: NuclearFamily; kid: { id: number; name: string }; from: string };
+
+type NuclearKid = NuclearFamily["kids"][number];
+
+function ideasText(n: number): string {
+  return `${n} ${n === 1 ? "idea" : "ideas"}`;
+}
+
+/** What the confirm sheet says when a kid is taken out: a kid lives only in a household, so it is deleted. */
+function kidDeleteBody(kid: NuclearKid): string {
+  return kid.ideas > 0
+    ? `Warning: a kid must be in a nuclear family, so ${kid.name} will be deleted, with their wishlist of ${ideasText(kid.ideas)}. This can't be undone.`
+    : `A kid must be in a nuclear family, so ${kid.name} will be deleted.`;
+}
+
+/** The same for deleting a household: its kids go with it. */
+function householdDeleteBody(nf: NuclearFamily): string {
+  if (nf.kids.length === 0) return "Its adults are free to join another nuclear family.";
+  const withLists = nf.kids.filter((k) => k.ideas > 0);
+  const names = nf.kids.map((k) => k.name).join(", ");
+  return withLists.length > 0
+    ? `Warning: its kids (${names}) will be deleted too, including the wishlists of ${withLists
+        .map((k) => `${k.name} (${ideasText(k.ideas)})`)
+        .join(", ")}. This can't be undone.`
+    : `Its kids (${names}) will be deleted too.`;
+}
 
 interface Data {
   view: FamilyNuclearView;
@@ -36,8 +61,6 @@ export default function FamilyNuclear({ family, version, onChanged }: SectionPro
   const [actionError, setActionError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [newName, setNewName] = useState("");
-  // Kids whose parent list is open, kept across reloads (the section stays mounted; a new family remounts it).
-  const [openParents, setOpenParents] = useState<Set<number>>(new Set());
   const [recover, setRecover] = useState("");
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const archived = family.archived_at !== null;
@@ -75,14 +98,6 @@ export default function FamilyNuclear({ family, version, onChanged }: SectionPro
     }
   };
 
-  function toggleParents(kidId: number) {
-    setOpenParents((open) => {
-      const next = new Set(open);
-      if (!next.delete(kidId)) next.add(kidId);
-      return next;
-    });
-  }
-
   async function create(e: FormEvent) {
     e.preventDefault();
     if (!newName.trim()) return;
@@ -113,8 +128,7 @@ export default function FamilyNuclear({ family, version, onChanged }: SectionPro
     setConfirm(null);
     if (c.kind === "move") return void (await putKid(c.nf, c.kid.id));
     await run(async () => {
-      if (c.kind === "parent") await api.del(`/admin/kids/${c.kid.id}/parents/${encodeURIComponent(c.email)}`);
-      else if (c.kind === "delete") await api.del(`${PATH}/${c.nf.id}`);
+      if (c.kind === "delete") await api.del(`${PATH}/${c.nf.id}`);
       else if (c.kind === "member") await api.del(`${PATH}/${c.nf.id}/members/${encodeURIComponent(c.email)}`);
       else await api.del(`${PATH}/${c.nf.id}/kids/${c.kid.id}`);
     });
@@ -124,9 +138,8 @@ export default function FamilyNuclear({ family, version, onChanged }: SectionPro
     <>
       <h2 id="nuclear-title">Nuclear families</h2>
       <p className="field-hint">
-        A nuclear family is a household. Its adults manage its kids, as well as each kid's own parents. Families still
-        decide who sees whose list. A person can be in only one nuclear family. A parent who hasn't signed in yet gets
-        the kid on first sign-in.
+        A nuclear family is a household: its adults manage its kids. Families still decide who sees whose list. An adult
+        can be in only one nuclear family, and a kid must be in one: taking a kid out deletes them.
       </p>
     </>
   );
@@ -156,12 +169,8 @@ export default function FamilyNuclear({ family, version, onChanged }: SectionPro
     for (const m of nf.members) adultIn.set(m.email, nf);
     for (const k of nf.kids) kidIn.set(k.id, nf);
   }
-  const kidsById = new Map(data.kids.map((k) => [k.id, k]));
-  const kids = familyKids(data.kids, family);
-  const shown = new Set(view.nuclear_families.flatMap((nf) => nf.kids.map((k) => k.id)));
-  const loose = kids.filter((k) => !shown.has(k.id));
 
-  /** Put a family kid in a household, asking first when it moves out of another one. */
+  /** Put a kid in a household, asking first when it moves out of another one. */
   function place(nf: NuclearFamily, kid: { id: number; name: string }): Promise<boolean> {
     const from = kidIn.get(kid.id);
     if (from && from.id !== nf.id) {
@@ -171,7 +180,7 @@ export default function FamilyNuclear({ family, version, onChanged }: SectionPro
     return putKid(nf, kid.id);
   }
 
-  const shared = { family, busy, run, adultIn, kidIn, kidsById, kids, openParents, toggleParents, setConfirm, place };
+  const shared = { family, busy, run, adultIn, kidIn, allKids: data.kids, setConfirm, place };
 
   return (
     <section className="card stack" aria-labelledby="nuclear-title">
@@ -192,17 +201,6 @@ export default function FamilyNuclear({ family, version, onChanged }: SectionPro
           {view.nuclear_families.map((nf) => (
             <Household key={nf.id} nf={nf} {...shared} />
           ))}
-        </div>
-      )}
-
-      {loose.length > 0 && (
-        <div className="stack" role="group" aria-labelledby="loose-title">
-          <h3 id="loose-title">Kids without a household here</h3>
-          <ul className="managers household-kids" aria-label="Kids without a household here">
-            {loose.map((kid) => (
-              <LooseKid key={kid.id} kid={kid} households={view.nuclear_families} {...shared} />
-            ))}
-          </ul>
         </div>
       )}
 
@@ -254,36 +252,32 @@ export default function FamilyNuclear({ family, version, onChanged }: SectionPro
       {confirm && (
         <ConfirmSheet
           title={
-            confirm.kind === "parent"
-              ? `Remove ${confirm.label} from ${confirm.kid.name}?`
-              : confirm.kind === "delete"
+            confirm.kind === "delete"
               ? `Delete ${confirm.nf.name}?`
               : confirm.kind === "member"
                 ? `Remove ${confirm.label} from ${confirm.nf.name}?`
                 : confirm.kind === "kid"
-                  ? `Take ${confirm.kid.name} out of ${confirm.nf.name}?`
+                  ? `Remove ${confirm.kid.name} from ${confirm.nf.name}?`
                   : `Move ${confirm.kid.name} to ${confirm.nf.name}?`
           }
           body={
-            confirm.kind === "parent"
-              ? `They stop seeing and editing ${confirm.kid.name}'s list.`
-              : confirm.kind === "delete"
-              ? "Its kids keep their own parents; its adults stop managing kids through it."
+            confirm.kind === "delete"
+              ? householdDeleteBody(confirm.nf)
               : confirm.kind === "member"
                 ? `They stop managing ${confirm.nf.name}'s kids, unless they are a kid's own parent.`
                 : confirm.kind === "kid"
-                  ? `Only ${confirm.kid.name}'s own parents manage the list afterwards.`
+                  ? kidDeleteBody(confirm.kid)
                   : `${confirm.kid.name} leaves ${confirm.from}; its adults stop managing ${confirm.kid.name} unless they are a parent.`
           }
           action={
-            confirm.kind === "parent"
-              ? "Remove"
-              : confirm.kind === "delete"
+            confirm.kind === "delete"
               ? "Delete"
               : confirm.kind === "member"
                 ? "Remove"
                 : confirm.kind === "kid"
-                  ? "Take out"
+                  ? confirm.kid.ideas > 0
+                    ? "Delete kid and wishlist"
+                    : "Remove"
                   : "Move"
           }
           danger={confirm.kind !== "move"}
@@ -295,69 +289,28 @@ export default function FamilyNuclear({ family, version, onChanged }: SectionPro
   );
 }
 
-/** What the section hands each household panel and loose-kid row. */
+/** What the section hands each household panel. */
 interface Shared {
   family: SectionProps["family"];
   busy: boolean;
   run: Run;
   adultIn: Map<string, NuclearFamily>;
   kidIn: Map<number, NuclearFamily>;
-  kidsById: Map<number, AdminKid>;
-  /** The family's kids (seen through a parent, or with a pending parent on its roster). */
-  kids: AdminKid[];
-  openParents: Set<number>;
-  toggleParents: (kidId: number) => void;
+  /** Every live kid: a kid's name is how the admin finds it. */
+  allKids: AdminKid[];
   setConfirm: (c: Confirm) => void;
   place: (nf: NuclearFamily, kid: { id: number; name: string }) => Promise<boolean>;
 }
 
-/** A kid's Parents toggle and, when open, its parent list (§5 managers). */
-function ParentsToggle({ kid, shared }: { kid: AdminKid | undefined; shared: Shared }) {
-  if (!kid) return null;
-  const open = shared.openParents.has(kid.id);
-  return (
-    <button
-      type="button"
-      className="link-button"
-      aria-expanded={open}
-      aria-controls={`kid-parents-${kid.id}`}
-      onClick={() => shared.toggleParents(kid.id)}
-    >
-      Parents ({kid.parents.length})
-    </button>
-  );
-}
-
-function ParentsPanel({ kid, shared }: { kid: AdminKid | undefined; shared: Shared }) {
-  if (!kid || !shared.openParents.has(kid.id)) return null;
-  return (
-    <div id={`kid-parents-${kid.id}`} className="kid-parents-panel">
-      <KidParents
-        kid={kid}
-        family={shared.family}
-        busy={shared.busy}
-        run={shared.run}
-        onRemove={(k, email, label) => shared.setConfirm({ kind: "parent", kid: k, email, label })}
-      />
-    </div>
-  );
-}
-
-/** One household as a disclosure (plan wishlists-17): collapsed, only its name; open, Edit (inline rename), Adults
- * with the roster picker below them, Kids with parents, Put in, Add kid (created straight into it), and Delete. */
+/** One household as a disclosure: collapsed, only its name; open, Edit (inline rename), one table of its adults and
+ * kids, "+ Add adult" (from the family's roster) and "+ Add kid" (an existing kid by name, or a new one), and Delete. */
 function Household({ nf, ...shared }: Shared & { nf: NuclearFamily & { anchored: boolean } }) {
-  const { family, busy, run, adultIn, kidIn, kidsById, kids, setConfirm, place } = shared;
+  const { family, busy, run, adultIn, kidIn, allKids, setConfirm, place } = shared;
   const archived = family.archived_at !== null;
   const [open, setOpen] = useState(false);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(nf.name);
-  const [adult, setAdult] = useState("");
-  const [result, setResult] = useState<AddNuclearMembersResult | null>(null);
-  const [pick, setPick] = useState("");
-  const [kidName, setKidName] = useState("");
-  const [kidParents, setKidParents] = useState<string[] | null>(null);
   const editButton = useRef<HTMLButtonElement>(null);
-  const kidField = useRef<HTMLInputElement>(null);
   const returnFocus = useRef(false);
   const panelId = `nf-panel-${nf.id}`;
 
@@ -386,56 +339,61 @@ function Household({ nf, ...shared }: Shared & { nf: NuclearFamily & { anchored:
     if (await run(async () => void (await api.patch<NuclearFamily>(`${PATH}/${nf.id}`, { name })))) stopEdit();
   }
 
-  async function addAdult(e: FormEvent) {
-    e.preventDefault();
-    if (!adult) return;
-    const email = adult;
-    const ok = await run(async () => {
-      setResult(await api.post<AddNuclearMembersResult>(`${PATH}/${nf.id}/members`, { emails: [email] }));
-    });
-    if (ok) setAdult("");
+  /** AddRow's contract: null when added (then the page reloads), else a message shown in the row. */
+  async function attempt(action: () => Promise<string | null>): Promise<string | null> {
+    let problem: string | null;
+    try {
+      problem = await action();
+    } catch (e) {
+      return errorMessage(e);
+    }
+    if (!problem) await run(async () => {});
+    return problem;
   }
 
-  async function putIn(e: FormEvent) {
-    e.preventDefault();
-    const kid = kids.find((k) => k.id === Number(pick));
-    if (kid && (await place(nf, kid))) setPick("");
+  function addAdult(email: string): Promise<string | null> {
+    const elsewhere = adultIn.get(email);
+    if (elsewhere && elsewhere.id !== nf.id)
+      return Promise.resolve(`Already in ${elsewhere.name}: remove them there first.`);
+    return attempt(async () => {
+      const r = await api.post<AddNuclearMembersResult>(`${PATH}/${nf.id}/members`, { emails: [email] });
+      if (r.elsewhere.length) return "Already in another nuclear family: remove them there first.";
+      if (r.invalid.length) return "That isn't an email address.";
+      return null;
+    });
+  }
+
+  async function addKid(raw: string): Promise<string | null> {
+    const name = raw.trim();
+    const known = allKids.find((k) => k.name.toLocaleLowerCase() === name.toLocaleLowerCase());
+    if (known) {
+      if (nf.kids.some((k) => k.id === known.id)) return `${known.name} is already in ${nf.name}.`;
+      return (await place(nf, known)) ? null : "Couldn't add that kid.";
+    }
+    if (nf.members.length === 0) return "Add an adult first: a new kid's parents are this household's adults.";
+    return attempt(async () => {
+      await api.post<NuclearFamily>(`${PATH}/${nf.id}/kids`, { name });
+      return null;
+    });
   }
 
   const roster = new Set(family.members.map((m) => m.email));
-  // New kids start with this household's adults from the roster ticked as parents; ticking changes that.
-  const defaultParents = nf.members.filter((m) => roster.has(m.email)).map((m) => m.email);
-  const parents = kidParents ?? defaultParents;
-
-  function toggleKidParent(email: string) {
-    setKidParents((list) => {
-      const current = list ?? defaultParents;
-      return current.includes(email) ? current.filter((x) => x !== email) : [...current, email];
+  const adultChoices = family.members
+    .filter((m) => !nf.members.some((n) => n.email === m.email))
+    .map((m) => {
+      const elsewhere = adultIn.get(m.email);
+      return {
+        value: m.email,
+        label: `${personLabel(m)}${elsewhere ? ` (in ${elsewhere.name})` : ""}`,
+        disabled: !!elsewhere,
+      };
     });
-  }
-
-  async function addKid(e: FormEvent) {
-    e.preventDefault();
-    const name = kidName.trim();
-    if (!name || parents.length === 0) return;
-    const ok = await run(async () => {
-      await api.post<{ kid: AdminKid; nuclear_family: NuclearFamily }>("/admin/kids", {
-        name,
-        parent_emails: parents,
-        family_id: family.id,
-        nuclear_family_id: nf.id,
-      });
+  const kidChoices = allKids
+    .filter((k) => !nf.kids.some((n) => n.id === k.id))
+    .map((k) => {
+      const from = kidIn.get(k.id);
+      return { value: k.name, label: from ? `in ${from.name}` : undefined };
     });
-    if (ok) {
-      setKidName("");
-      setKidParents(null);
-      kidField.current?.focus();
-    }
-  }
-
-  const adultChoices = family.members.filter((m) => !nf.members.some((n) => n.email === m.email));
-  const conflict = adult ? adultIn.get(adult) : undefined;
-  const kidChoices = kids.filter((k) => !nf.kids.some((n) => n.id === k.id));
 
   return (
     <div className={open ? "household open" : "household"} role="group" aria-label={nf.name}>
@@ -493,144 +451,91 @@ function Household({ nf, ...shared }: Shared & { nf: NuclearFamily & { anchored:
         <div id={panelId} className="household-body">
           {!nf.anchored && <p className="field-hint">Shared: anchored to another family's dashboard.</p>}
 
-          <h4>Adults</h4>
-          {nf.members.length > 0 && (
-            <ul className="managers" aria-label={`${nf.name} adults`}>
-              {nf.members.map((m) => (
-                <li key={m.email}>
-                  <span className="manager-text">
-                    {m.name ?? m.email}
-                    {m.name && <span className="muted"> · {m.email}</span>}
-                    {!m.signed_in && <span className="muted"> · not signed in yet</span>}
-                    {!roster.has(m.email) && <span className="muted"> · not in {family.name}</span>}
-                  </span>
-                  {!archived && (
-                    <button
-                      type="button"
-                      className="link-button"
-                      disabled={busy}
-                      onClick={() => setConfirm({ kind: "member", nf, email: m.email, label: m.name ?? m.email })}
-                    >
-                      Remove
-                    </button>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
-          {!archived && adultChoices.length > 0 && (
-            <form className="manager-add" onSubmit={(e) => void addAdult(e)}>
-              <select
-                className="input"
-                aria-label={`Adult to add to ${nf.name}`}
-                value={adult}
-                onChange={(e) => setAdult(e.target.value)}
-              >
-                <option value="">Add an adult from the family…</option>
-                {adultChoices.map((m) => {
-                  const elsewhere = adultIn.get(m.email);
-                  return (
-                    <option key={m.email} value={m.email}>
-                      {personLabel(m)}
-                      {elsewhere ? ` (in ${elsewhere.name})` : ""}
-                    </option>
-                  );
-                })}
-              </select>
-              <button type="submit" className="button button-small" disabled={busy || !adult || !!conflict}>
-                Add
-              </button>
-            </form>
-          )}
-          {conflict && (
-            <p className="error" role="alert">
-              {adult} is already in {conflict.name}. A person can be in only one nuclear family: remove them there first.
-            </p>
-          )}
-          {result && (
-            <ul className="add-result" aria-live="polite">
-              <li>Added: {result.added.length ? result.added.join(", ") : "none"}</li>
-              {result.skipped.length > 0 && <li>Skipped (already in it): {result.skipped.join(", ")}</li>}
-              {result.elsewhere.length > 0 && (
-                <li className="error">Already in another nuclear family: {result.elsewhere.join(", ")}</li>
+          <table className="admin-table" aria-label={`${nf.name} members`}>
+            <thead>
+              <tr>
+                <th>Name</th>
+                <th>Type</th>
+                <th>Details</th>
+                <th>
+                  <span className="visually-hidden">Remove</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {nf.members.length + nf.kids.length === 0 && (
+                <tr>
+                  <td colSpan={4} className="muted">
+                    Nobody yet.
+                  </td>
+                </tr>
               )}
-              {result.invalid.length > 0 && <li className="error">Invalid: {result.invalid.join(", ")}</li>}
-            </ul>
-          )}
-
-          <h4>Kids</h4>
-          {nf.kids.length > 0 && (
-            <ul className="managers household-kids" aria-label={`${nf.name} kids`}>
-              {nf.kids.map((k) => (
-                <li key={k.id}>
-                  <div className="kid-row">
-                    <span className="manager-text">{k.name}</span>
-                    <span className="kid-actions">
-                      <ParentsToggle kid={kidsById.get(k.id)} shared={shared} />
-                      {!archived && (
-                        <button
-                          type="button"
-                          className="link-button"
-                          disabled={busy}
-                          onClick={() => setConfirm({ kind: "kid", nf, kid: k })}
-                        >
-                          Take out
-                        </button>
-                      )}
-                    </span>
-                  </div>
-                  <ParentsPanel kid={kidsById.get(k.id)} shared={shared} />
-                </li>
+              {nf.members.map((m) => (
+                <tr key={m.email}>
+                  <td>{m.name ?? <span className="muted">not signed in yet</span>}</td>
+                  <td className="cell-nowrap">Adult</td>
+                  <td className="cell-email">
+                    {m.email}
+                    {!roster.has(m.email) && <span className="muted"> · not in {family.name}</span>}
+                  </td>
+                  <td className="cell-nowrap">
+                    {!archived && (
+                      <button
+                        type="button"
+                        className="link-button"
+                        disabled={busy}
+                        onClick={() => setConfirm({ kind: "member", nf, email: m.email, label: m.name ?? m.email })}
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </td>
+                </tr>
               ))}
-            </ul>
-          )}
-          {!archived && (
-            <form className="stack" onSubmit={(e) => void addKid(e)} aria-label={`New kid in ${nf.name}`}>
-              <div className="manager-add">
-                <input
-                  ref={kidField}
-                  className="input"
-                  aria-label={`New kid in ${nf.name}`}
+              {nf.kids.map((k) => (
+                <tr key={`kid-${k.id}`}>
+                  <td>{k.name}</td>
+                  <td className="cell-nowrap">Kid</td>
+                  <td className="muted">{ideasText(k.ideas)}</td>
+                  <td className="cell-nowrap">
+                    {!archived && (
+                      <button
+                        type="button"
+                        className="link-button"
+                        disabled={busy}
+                        onClick={() => setConfirm({ kind: "kid", nf, kid: k })}
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </td>
+                </tr>
+              ))}
+              {!archived && (
+                <AddRow
+                  colSpan={4}
+                  action="Add adult"
+                  label={`Adult to add to ${nf.name}`}
+                  placeholder="Choose an adult from the family…"
+                  options={adultChoices}
+                  onAdd={addAdult}
+                />
+              )}
+              {!archived && (
+                <AddRow
+                  colSpan={4}
+                  action="Add kid"
+                  label={`Kid to add to ${nf.name}`}
                   placeholder="Kid's name"
                   maxLength={60}
-                  value={kidName}
-                  onChange={(e) => setKidName(e.target.value)}
+                  options={kidChoices}
+                  freeText
+                  hint="Pick an existing kid or type a new name. A kid's name is unique; a new kid's parents are this household's adults."
+                  onAdd={addKid}
                 />
-                <button
-                  type="submit"
-                  className="button button-primary button-small"
-                  disabled={busy || !kidName.trim() || parents.length === 0}
-                >
-                  Add kid
-                </button>
-              </div>
-              {kidName.trim() && <ParentPicker family={family} chosen={parents} onToggle={toggleKidParent} />}
-            </form>
-          )}
-          {!archived && kidChoices.length > 0 && (
-            <form className="manager-add" onSubmit={(e) => void putIn(e)}>
-              <select
-                className="input"
-                aria-label={`Kid to put in ${nf.name}`}
-                value={pick}
-                onChange={(e) => setPick(e.target.value)}
-              >
-                <option value="">Put in an existing kid…</option>
-                {kidChoices.map((k) => {
-                  const from = kidIn.get(k.id);
-                  return (
-                    <option key={k.id} value={k.id}>
-                      {k.name}
-                      {from ? ` (moves from ${from.name})` : ""}
-                    </option>
-                  );
-                })}
-              </select>
-              <button type="submit" className="button button-small" disabled={busy || !pick}>
-                Put in
-              </button>
-            </form>
-          )}
+              )}
+            </tbody>
+          </table>
 
           {!archived && (
             <div>
@@ -647,53 +552,5 @@ function Household({ nf, ...shared }: Shared & { nf: NuclearFamily & { anchored:
         </div>
       )}
     </div>
-  );
-}
-
-/** A family kid not in any household on this dashboard: its parents, and a household to put it in. */
-function LooseKid({ kid, households, ...shared }: Shared & { kid: AdminKid; households: NuclearFamily[] }) {
-  const [target, setTarget] = useState("");
-  const archived = shared.family.archived_at !== null;
-  const elsewhere = shared.kidIn.get(kid.id);
-
-  async function putIn(e: FormEvent) {
-    e.preventDefault();
-    const nf = households.find((n) => n.id === Number(target));
-    if (nf && (await shared.place(nf, kid))) setTarget("");
-  }
-
-  return (
-    <li>
-      <div className="kid-row">
-        <span className="manager-text">
-          {kid.name}
-          {elsewhere && <span className="muted"> · in {elsewhere.name}</span>}
-        </span>
-        <span className="kid-actions">
-          <ParentsToggle kid={kid} shared={shared} />
-        </span>
-      </div>
-      <ParentsPanel kid={kid} shared={shared} />
-      {!archived && households.length > 0 && (
-        <form className="manager-add" onSubmit={(e) => void putIn(e)}>
-          <select
-            className="input"
-            aria-label={`Household for ${kid.name}`}
-            value={target}
-            onChange={(e) => setTarget(e.target.value)}
-          >
-            <option value="">Choose a household…</option>
-            {households.map((nf) => (
-              <option key={nf.id} value={nf.id}>
-                {nf.name}
-              </option>
-            ))}
-          </select>
-          <button type="submit" className="button button-small" disabled={shared.busy || !target}>
-            Put in
-          </button>
-        </form>
-      )}
-    </li>
   );
 }

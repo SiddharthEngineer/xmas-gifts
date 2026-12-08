@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { errorMessage } from "../api";
 
 interface Props {
@@ -12,6 +12,10 @@ interface Props {
   placeholder?: string;
   maxLength?: number;
   hint?: string;
+  /** Choices for the field. Without `freeText` the field is a dropdown of them; with it, a text field that suggests
+   * them and also takes any other value. */
+  options?: { value: string; label?: string; disabled?: boolean }[];
+  freeText?: boolean;
   /** Sends the value. Resolves to null when it's added (the row closes), or to a message to show with the value kept;
    * a thrown error is shown the same way. */
   onAdd: (value: string) => Promise<string | null>;
@@ -19,7 +23,18 @@ interface Props {
 
 /** §11 item 4: the last row of an admin table. A full-width "+ {action}" button that opens one field with Add and
  * Cancel in the row; Enter adds, Escape cancels, and focus returns to the button when the row closes. */
-export default function AddRow({ colSpan, action, label, type = "text", placeholder, maxLength, hint, onAdd }: Props) {
+export default function AddRow({
+  colSpan,
+  action,
+  label,
+  type = "text",
+  placeholder,
+  maxLength,
+  hint,
+  options,
+  freeText,
+  onAdd,
+}: Props) {
   const [open, setOpen] = useState(false);
   const [value, setValue] = useState("");
   const [busy, setBusy] = useState(false);
@@ -27,7 +42,9 @@ export default function AddRow({ colSpan, action, label, type = "text", placehol
   const sending = useRef(false);
   const wasOpen = useRef(false);
   const button = useRef<HTMLButtonElement>(null);
-  const field = useRef<HTMLInputElement>(null);
+  const field = useRef<HTMLInputElement & HTMLSelectElement>(null);
+  const listId = useId();
+  const dropdown = options !== undefined && !freeText;
 
   useEffect(() => {
     if (open) field.current?.focus();
@@ -76,19 +93,47 @@ export default function AddRow({ colSpan, action, label, type = "text", placehol
         {open ? (
           <form className="add-row-form" onSubmit={submit} noValidate onKeyDown={onKeyDown}>
             <div className="add-row-fields">
-              <input
-                ref={field}
-                className="input"
-                type={type}
-                inputMode={type === "email" ? "email" : undefined}
-                autoComplete="off"
-                aria-label={label}
-                aria-invalid={error ? true : undefined}
-                placeholder={placeholder}
-                maxLength={maxLength}
-                value={value}
-                onChange={(e) => setValue(e.target.value)}
-              />
+              {dropdown ? (
+                <select
+                  ref={field}
+                  className="input"
+                  aria-label={label}
+                  aria-invalid={error ? true : undefined}
+                  value={value}
+                  onChange={(e) => setValue(e.target.value)}
+                >
+                  <option value="">{placeholder ?? "Choose…"}</option>
+                  {options.map((o) => (
+                    <option key={o.value} value={o.value} disabled={o.disabled}>
+                      {o.label ?? o.value}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  ref={field}
+                  className="input"
+                  type={type}
+                  inputMode={type === "email" ? "email" : undefined}
+                  autoComplete="off"
+                  aria-label={label}
+                  aria-invalid={error ? true : undefined}
+                  placeholder={placeholder}
+                  maxLength={maxLength}
+                  list={options ? listId : undefined}
+                  value={value}
+                  onChange={(e) => setValue(e.target.value)}
+                />
+              )}
+              {options && freeText && (
+                <datalist id={listId}>
+                  {options.map((o) => (
+                    <option key={o.value} value={o.value}>
+                      {o.label && o.label !== o.value ? o.label : undefined}
+                    </option>
+                  ))}
+                </datalist>
+              )}
               <div className="add-row-actions">
                 <button type="submit" className="button button-primary button-small" disabled={busy || !value.trim()}>
                   {busy ? "Adding…" : "Add"}

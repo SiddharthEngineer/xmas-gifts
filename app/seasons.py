@@ -37,3 +37,11 @@ def rollover(conn: Connection, profile_id: int, season: int) -> None:
         conn.execute(items.update().where(*old_items).values(status="pending_review"))
     if conn.execute(sa.select(claims.c.id).where(*old_claims).limit(1)).first() is not None:
         conn.execute(claims.update().where(*old_claims).values(closed=True))
+
+
+def idea_counts(conn: Connection, profile_ids, season: int) -> dict[int, int]:
+    """profile id -> its active items this season (the dashboard's "ideas"). Profiles with none are left out."""
+    return dict(conn.execute(
+        sa.select(items.c.profile_id, sa.func.count())
+        .where(items.c.profile_id.in_(list(profile_ids)), items.c.season == season, items.c.status == "active")
+        .group_by(items.c.profile_id)).all())

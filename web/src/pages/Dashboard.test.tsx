@@ -5,8 +5,8 @@ import type { Dashboard, DashboardPerson, Me, ShoppingClaim, ShoppingList } from
 
 const ME: Me = {
   signed_in: true, email: "ann@example.com", name: "Ann", admin: false,
-  profile: { id: 1, name: "Ann", kind: "person", note: null, avatar_url: null },
-  kids: [{ id: 2, name: "Bo", kind: "kid", note: null, avatar_url: null }],
+  profile: { id: 1, name: "Ann", kind: "person", note: null, avatar_url: null, ideas: 0 },
+  kids: [{ id: 2, name: "Bo", kind: "kid", note: null, avatar_url: null, ideas: 5 }],
   families: [{ id: 7, name: "Smiths" }, { id: 8, name: "Joneses" }],
   login_url: "/auth/login",
 };
@@ -75,8 +75,12 @@ describe("dashboard", () => {
     await visit();
     expect(screen.getByText("1 of 3 done")).toBeTruthy();
     const bar = screen.getByRole("navigation", { name: "My wishlists" });
-    expect(within(bar).getByRole("link", { name: "Me" }).getAttribute("href")).toBe("/wishlists/me");
-    expect(within(bar).getByRole("link", { name: "Bo" }).getAttribute("href")).toBe("/wishlists/p/2/edit");
+    const mine = within(bar).getByRole("link", { name: "My wishlist: 0 ideas added" });
+    expect(mine.getAttribute("href")).toBe("/wishlists/me");
+    expect(within(mine).getByText("0").className).toContain("ideas-none");
+    const bo = within(bar).getByRole("link", { name: "Bo's wishlist: 5 ideas added" });
+    expect(bo.getAttribute("href")).toBe("/wishlists/p/2/edit");
+    expect(within(bo).getByText("5").className).toContain("ideas-some");
     expect(within(bar).queryByRole("link", { name: /add a kid/i })).toBeNull();
     expect(screen.queryByText(/add a kid/i)).toBeNull();
     expect(rowNames()).toEqual(["Cat", "Dan", "Eve", "Fay"]);

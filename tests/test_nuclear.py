@@ -3,7 +3,7 @@
 import pytest
 import sqlalchemy as sa
 
-from app.db import (claims, make_engine, metadata, migrate, now_iso, nuclear_families, nuclear_members,
+from app.db import (claims, items, make_engine, metadata, migrate, now_iso, nuclear_families, nuclear_members,
                     profile_managers, profiles, schema_version, users)
 from tests.test_profiles import family_of, sign_in
 
@@ -269,35 +269,57 @@ def test_move_kid_between_households(client, admin, headers):
     client.post(f"{NF}/{two['id']}/members", json={"emails": ["cat@example.com"]}, headers=admin)
 
     r = client.put(f"{NF}/{one['id']}/kids/{kid}", headers=admin)
-    assert r.status_code == 200 and r.json()["kids"] == [{"id": kid, "name": "Tim"}]
+    assert r.status_code == 200 and r.json()["kids"] == [{"id": kid, "name": "Tim", "ideas": 0}]
     assert kid_ids(client, headers, "bob@example.com") == [kid]
     r = client.put(f"{NF}/{two['id']}/kids/{kid}", headers=admin)
     assert r.status_code == 200
     by_name = {n["name"]: n["kids"] for n in client.get(NF, headers=admin).json()}
-    assert by_name == {"One": [], "Two": [{"id": kid, "name": "Tim"}]}
+    assert by_name == {"One": [], "Two": [{"id": kid, "name": "Tim", "ideas": 0}]}
     assert kid_ids(client, headers, "bob@example.com") == []
     assert kid_ids(client, headers, "cat@example.com") == [kid]
 
     r = client.delete(f"{NF}/{two['id']}/kids/{kid}", headers=admin)
     assert r.status_code == 200 and r.json()["kids"] == []
     assert kid_ids(client, headers, "cat@example.com") == []
-    assert kid_ids(client, headers, "ann@example.com") == [kid]  # its own parent still manages it
+    assert kid_ids(client, headers, "ann@example.com") == []  # taking a kid out deletes it
     assert client.delete(f"{NF}/{two['id']}/kids/{kid}", headers=admin).status_code == 404
     assert client.put(f"{NF}/{two['id']}/kids/9999", headers=admin).status_code == 404
 
 
-def test_taking_out_a_kid_with_no_parent_row_is_refused(app, client, admin):
-    kid = create_kid(client, admin)
+def test_add_kid_by_name_uses_household_adults_and_refuses_duplicates(app, client, admin, headers):
+    sign_in(client, headers, "bob@example.com")
     nf = create_nuclear(client, admin)
-    client.put(f"{NF}/{nf['id']}/kids/{kid}", headers=admin)
-    with app.state.engine.begin() as conn:  # a kid managed only through its household
-        conn.execute(profile_managers.delete().where(profile_managers.c.profile_id == kid))
-    r = client.delete(f"{NF}/{nf['id']}/kids/{kid}", headers=admin)
-    assert r.status_code == 409 and r.json()["error"] == "no_parent"
-    assert client.get(NF, headers=admin).json()[0]["kids"] == [{"id": kid, "name": "Tim"}]
+    r = client.post(f"{NF}/{nf['id']}/kids", json={"name": "Ana"}, headers=admin)
+    assert r.status_code == 409 and r.json()["error"] == "no_adults"
+    client.post(f"{NF}/{nf['id']}/members", json={"emails": ["bob@example.com", "cat@example.com"]}, headers=admin)
+    r = client.post(f"{NF}/{nf['id']}/kids", json={"name": " Ana "}, headers=admin)
+    assert r.status_code == 201, r.text
+    [kid] = r.json()["kids"]
+    assert kid["name"] == "Ana" and kid["ideas"] == 0
+    assert kid_ids(client, headers, "bob@example.com") == [kid["id"]]
+    parents = client.get(f"/wishlists/api/admin/kids", headers=admin).json()["kids"][0]["parents"]
+    assert [p["email"] for p in parents] == ["bob@example.com", "cat@example.com"]
+    r = client.post(f"{NF}/{nf['id']}/kids", json={"name": "ana"}, headers=admin)
+    assert r.status_code == 409 and r.json()["error"] == "exists"
+    assert client.post(f"{NF}/{nf['id']}/kids", json={"name": "Ana"}).status_code in (401, 403)
 
 
-def test_delete_household_keeps_kids_parents_and_frees_members(client, admin, headers):
+def test_taking_out_a_kid_deletes_it_and_its_items(app, client, admin, headers):
+    sign_in(client, headers, "bob@example.com")
+    nf = create_nuclear(client, admin)
+    client.post(f"{NF}/{nf['id']}/members", json={"emails": ["bob@example.com"]}, headers=admin)
+    kid = client.post(f"{NF}/{nf['id']}/kids", json={"name": "Ana"}, headers=admin).json()["kids"][0]["id"]
+    bob = headers("bob@example.com")
+    assert client.post(f"/wishlists/api/profiles/{kid}/items", json={"title": "Kite"}, headers=bob).status_code == 201
+    assert client.get(NF, headers=admin).json()[0]["kids"][0]["ideas"] == 1
+    assert client.delete(f"{NF}/{nf['id']}/kids/{kid}", headers=admin).json()["kids"] == []
+    assert kid_ids(client, headers, "bob@example.com") == []
+    assert client.get("/wishlists/api/admin/kids", headers=admin).json()["kids"] == []
+    with app.state.engine.connect() as conn:
+        assert set(conn.execute(sa.select(items.c.status).where(items.c.profile_id == kid)).scalars()) == {"deleted"}
+
+
+def test_delete_household_deletes_kids_and_frees_members(client, admin, headers):
     sign_in(client, headers, "bob@example.com")
     kid = create_kid(client, admin)
     nf = create_nuclear(client, admin)
@@ -306,7 +328,7 @@ def test_delete_household_keeps_kids_parents_and_frees_members(client, admin, he
     assert client.delete(f"{NF}/{nf['id']}", headers=admin).status_code == 200
     assert client.get(NF, headers=admin).json() == []
     assert kid_ids(client, headers, "bob@example.com") == []
-    assert kid_ids(client, headers, "ann@example.com") == [kid]
+    assert kid_ids(client, headers, "ann@example.com") == []
     other = create_nuclear(client, admin, name="Other")
     r = client.post(f"{NF}/{other['id']}/members", json={"emails": ["bob@example.com"]}, headers=admin)
     assert r.json()["added"] == ["bob@example.com"]

@@ -223,8 +223,10 @@ Every page loads the site header: `<script src="/shared/site-header.js" defer></
 Every page but the dashboard starts with a "← Return to Dashboard" link at the top left, above its heading (one shared
 component); a family's admin dashboard instead starts with "← Return to Admin" (to `/admin`). The editor has no giver preview: you can't claim on your own list, so a giver's view of it adds nothing.
 
-1. **Dashboard `/`**: "Christmas {season}" header with "{done} of {total} done"; **My wishlists** bar (chips: "Me" and
-   each kid, each linking to its editor; no kid creation: the admin adds kids in the household editor); **people table** (Name with avatar, family tags and a "kid" tag;
+1. **Dashboard `/`**: "Christmas {season}" header with "{done} of {total} done"; **My wishlists** tiles (square boxes
+   "My wishlist" and "{kid}'s wishlist", each linking to its editor, with this season's idea count large in the middle
+   over "ideas added": red at 0, yellow 1-3, black 4-6, green 7+; no kid creation: the admin adds kids in the
+   household editor); **people table** (Name with avatar, family tags and a "kid" tag;
    Ideas; Status pill with its word; Ignore checkbox). Row click → `/p/:id`. Filters: All / Not started / In progress /
    Done; family picker when in more than one family. Ignored rows greyed and last. **Families** menu with Leave (confirm).
    **Shopping list** below: grouped by person; item (linked), price, Purchased / Shipped / Delivered checkboxes,
@@ -249,16 +251,14 @@ component); a family's admin dashboard instead starts with "← Return to Admin"
    existing member or an invalid address is reported in the row), invite link
    Copy / Turn off-on / Rotate; **Nuclear families** (plan wishlists-17; no separate Kids section): the dashboard's
    households (plan wishlists-15, §10), each a keyboard disclosure whose collapsed row shows only its name. Open, it
-   shows the name with Edit (a field with Save and Cancel; Escape cancels, focus returns to Edit), **Adults** (Remove
-   with a confirm; the roster picker right below, an adult already in a household shown as a conflict and not sent),
-   **Kids** (each with Parents: the parent list, "not signed in yet" when pending, Remove with a confirm except on
-   the last parent, Add parent from the roster; Take out with a confirm), a kid-name field with **Add kid** whose
-   roster parent checklist appears while typing (the household's roster adults start ticked; at least one) and
-   creates the kid in the household in one request, a picker to put in one of the family's kids (seen through a
-   parent, or with a pending parent on the roster; confirming first when it moves from another household), and Delete
-   (confirm). Empty Adults and Kids show no message. Panels stay open across writes and start closed on another
-   family. Family kids in no household shown here are listed under **Kids without a household here** with their
-   parents and a household to put them in. Create (anchored here) and, when there are any, **Unlinked households** to
+   shows the name with Edit (a field with Save and Cancel; Escape cancels, focus returns to Edit), one members table
+   (Name, Type Adult/Kid, Details: an adult's email, a kid's idea count; Remove with a confirm) ending in
+   "+ Add adult" (a dropdown of the roster; an adult already in a household is disabled) and "+ Add kid" (a text field
+   suggesting every existing kid; an existing name, ignoring case, puts that kid in, confirming first when it moves
+   from another household; a new name creates the kid with the household's adults as parents). A kid's name is its
+   identifier. A kid must be in a nuclear family: removing it, or deleting its household, deletes the kid and its
+   wishlist, and the confirm warns when the kid has ideas. Delete (confirm). Panels stay open across writes and start
+   closed on another family. Create (anchored here) and, when there are any, **Unlinked households** to
    attach. Pickers label people "Name (email)" or "email · not signed in yet". An
    archived family's dashboard shows its households without changes. The old `/admin/overview`, `/admin/kids` and
    `/admin/nuclear` redirect to `/admin`.

@@ -14,8 +14,8 @@ from pydantic import BaseModel
 from sqlalchemy.exc import IntegrityError
 
 from .auth import User, current_user
-from .db import claims, families, ignores, items, profiles
-from .seasons import current_season
+from .db import claims, families, ignores, profiles
+from .seasons import current_season, idea_counts
 from .visibility import require_view, shared_claims_clause, visible_profiles
 
 router = APIRouter(prefix="/wishlists/api")
@@ -47,10 +47,7 @@ def dashboard(request: Request, user: User = Depends(current_user)) -> dict:
         rows = conn.execute(sa.select(profiles).where(profiles.c.id.in_(ids))).mappings().all()
         family_names = dict(conn.execute(
             sa.select(families.c.id, families.c.name).where(families.c.id.in_(set().union(*shared.values())))).all())
-        ideas = dict(conn.execute(
-            sa.select(items.c.profile_id, sa.func.count())
-            .where(items.c.profile_id.in_(ids), items.c.season == season, items.c.status == "active")
-            .group_by(items.c.profile_id)).all())
+        ideas = idea_counts(conn, ids, season)
         mine: dict[int, list] = defaultdict(list)
         for c in conn.execute(sa.select(claims).where(
                 shared_claims_clause(conn, user.id, claims.c.giver_id, claims.c.recipient_profile_id),

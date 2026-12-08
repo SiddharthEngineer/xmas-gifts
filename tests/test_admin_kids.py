@@ -177,12 +177,12 @@ def test_create_into_household_with_pending_parent(app, client, admin, headers):
     body = r.json()
     assert [p["email"] for p in body["kid"]["parents"]] == ["ann@example.com", "bob@example.com"]
     assert body["nuclear_family"]["id"] == nf
-    assert body["nuclear_family"]["kids"] == [{"id": body["kid"]["id"], "name": "Tim"}]
+    assert body["nuclear_family"]["kids"] == [{"id": body["kid"]["id"], "name": "Tim", "ideas": 0}]
     with app.state.engine.connect() as conn:
         assert conn.execute(sa.select(profiles.c.nuclear_family_id)
                             .where(profiles.c.id == body["kid"]["id"])).scalar() == nf
     view = client.get(f"{ADMIN}/nuclear-families", params={"family_id": fam}, headers=admin).json()
-    assert view["nuclear_families"][0]["kids"] == [{"id": body["kid"]["id"], "name": "Tim"}]
+    assert view["nuclear_families"][0]["kids"] == [{"id": body["kid"]["id"], "name": "Tim", "ideas": 0}]
     assert "claim" not in json.dumps(body).lower()
 
 

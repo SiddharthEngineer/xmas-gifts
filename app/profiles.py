@@ -147,12 +147,17 @@ def delete_kid(profile_id: int, request: Request, user: User = Depends(current_u
     a claim whose item was removed)."""
     with request.app.state.engine.begin() as conn:
         _kid_for_manager(conn, user, profile_id)
-        conn.execute(items.update().where(items.c.profile_id == profile_id, items.c.status != "deleted")
-                     .values(status="deleted"))
-        conn.execute(profile_managers.delete().where(profile_managers.c.profile_id == profile_id))
-        # Out of its nuclear family too, or its household would still manage (and so revive) it.
-        conn.execute(profiles.update().where(profiles.c.id == profile_id).values(nuclear_family_id=None))
+        soft_delete_kid(conn, profile_id)
     return {"deleted": profile_id}
+
+
+def soft_delete_kid(conn: Connection, profile_id: int) -> None:
+    """Delete a kid (decision 1): its items become `deleted`, its manager rows go and it leaves its nuclear family (or
+    its household would still manage, and so revive, it). The row and its claims stay."""
+    conn.execute(items.update().where(items.c.profile_id == profile_id, items.c.status != "deleted")
+                 .values(status="deleted"))
+    conn.execute(profile_managers.delete().where(profile_managers.c.profile_id == profile_id))
+    conn.execute(profiles.update().where(profiles.c.id == profile_id).values(nuclear_family_id=None))
 
 
 @router.get("/profiles/{profile_id}/managers")

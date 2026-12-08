@@ -240,3 +240,11 @@ def test_kid_manager_gets_giver_view_by_default_and_owner_view_on_request(app, c
     owner = client.get(f"{API}/profiles/{world['tim']}?view=owner", headers=ann).json()
     assert not [k for k in keys(owner) if "claim" in k.lower()]
     assert [i["title"] for i in owner["items"]] == ["A", "B"]
+
+
+def test_me_counts_own_ideas_this_season(client, headers):
+    me = client.get(f"{API}/me", headers=headers("ann@example.com")).json()
+    assert me["profile"]["ideas"] == 0
+    add(client, headers, me["profile"]["id"])
+    add(client, headers, me["profile"]["id"])
+    assert client.get(f"{API}/me", headers=headers("ann@example.com")).json()["profile"]["ideas"] == 2

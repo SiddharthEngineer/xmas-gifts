@@ -228,8 +228,64 @@ h3 {
   margin: 0;
 }
 
-.my-lists-title {
-  font-size: 16px;
+.list-tiles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.list-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  width: 140px;
+  height: 140px;
+  padding: 14px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--card);
+  box-shadow: var(--shadow);
+  color: var(--text);
+  text-align: center;
+  text-decoration: none;
+}
+
+.list-tile:hover,
+.list-tile:focus-visible {
+  border-color: var(--accent);
+}
+
+.list-tile-title {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.list-tile-count {
+  font-size: 44px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.list-tile-foot {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.ideas-none {
+  color: #dc2626;
+}
+
+.ideas-few {
+  color: #ca8a04;
+}
+
+.ideas-some {
+  color: #111827;
+}
+
+.ideas-many {
+  color: #15803d;
 }
 
 .chips,
