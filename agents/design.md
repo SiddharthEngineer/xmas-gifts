@@ -204,7 +204,7 @@ All JSON under `/wishlists/api`. Errors: `{"error": "<code>", "message": "<human
 | `POST /admin/families/{id}/invite` `{enabled?: bool, rotate?: bool}` | admin | toggle / new token |
 | `GET /admin/overview` | admin | per profile: name, kind, families, item count. No claims |
 | `GET /admin/kids` | admin | every live kid (has a manager row), by name: `{kids:[{id, name, avatar_url, parents:[{email, name, signed_in}], families:[name]}]}`. No claims |
-| `POST /admin/kids` `{name, parent_emails:[…]}` | admin | create a kid with these parents (at least one valid email, else 422 `invalid`); the admin is a parent only if listed. 201 `{kid}` |
+| `POST /admin/kids` `{name, parent_emails:[…], family_id?, nuclear_family_id?}` | admin | create a kid with these parents (at least one valid email, else 422 `invalid`); the admin is a parent only if listed. 201 `{kid}`. With both ids (plan wishlists-17; one alone is 422 `invalid`) the kid is created in that household in the same transaction, adding `nuclear_family`: the family must exist (404) and be active (409 `archived`), the household exist (404) and show on its dashboard (409 `unrelated`), and every parent be on its roster, pending too (422 `not_member`); any refusal leaves no kid |
 | `POST /admin/kids/{id}/parents` `{email}` | admin | add a parent (pending until they sign in); idempotent. `{kid}` |
 | `DELETE /admin/kids/{id}/parents/{email}` | admin | remove a parent (§6 claim cleanup); 409 `last_parent` if no manager row would be left. `{kid}` |
 | `GET /admin/nuclear-families` | admin | `[{id, name, members:[{email, name, signed_in}], kids:[{id, name}]}]` by name. No claims |
@@ -247,13 +247,19 @@ component); a family's admin dashboard instead starts with "← Return to Admin"
    (plan wishlists-16: "← Return to Admin" is its only way back): rename, archive, members table with Remove and a
    "+ Add member" row (one email per add, sent as a one-element list; the only way to add people to the family; an
    existing member or an invalid address is reported in the row), invite link
-   Copy / Turn off-on / Rotate; **Kids**: the family's kids (seen through a parent, or with a pending parent on the
-   roster) with their parents ("not signed in yet" when pending), Remove (confirm), Add parent from the roster, and
-   New kid (name, at least one parent ticked from the roster); **Nuclear families**: the dashboard's households (plan
-   wishlists-15, §10) with Rename, Delete (confirm), adults (Remove with a confirm; add from the roster, an adult
-   already in a household shown as a conflict and not sent) and kids (Take out with a confirm; put in one of the
-   family's kids, confirming first when it moves from another household), Create (anchored here) and, when there are
-   any, **Unlinked households** to attach. Pickers label people "Name (email)" or "email · not signed in yet". An
+   Copy / Turn off-on / Rotate; **Nuclear families** (plan wishlists-17; no separate Kids section): the dashboard's
+   households (plan wishlists-15, §10), each a keyboard disclosure whose collapsed row shows only its name. Open, it
+   shows the name with Edit (a field with Save and Cancel; Escape cancels, focus returns to Edit), **Adults** (Remove
+   with a confirm; the roster picker right below, an adult already in a household shown as a conflict and not sent),
+   **Kids** (each with Parents: the parent list, "not signed in yet" when pending, Remove with a confirm except on
+   the last parent, Add parent from the roster; Take out with a confirm), a kid-name field with **Add kid** whose
+   roster parent checklist appears while typing (the household's roster adults start ticked; at least one) and
+   creates the kid in the household in one request, a picker to put in one of the family's kids (seen through a
+   parent, or with a pending parent on the roster; confirming first when it moves from another household), and Delete
+   (confirm). Empty Adults and Kids show no message. Panels stay open across writes and start closed on another
+   family. Family kids in no household shown here are listed under **Kids without a household here** with their
+   parents and a household to put them in. Create (anchored here) and, when there are any, **Unlinked households** to
+   attach. Pickers label people "Name (email)" or "email · not signed in yet". An
    archived family's dashboard shows its households without changes. The old `/admin/overview`, `/admin/kids` and
    `/admin/nuclear` redirect to `/admin`.
 5. **Join `/join/:token`**: signed out → "Sign in with Google to join {family}" linking to

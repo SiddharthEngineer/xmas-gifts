@@ -32,7 +32,7 @@ Status: ⏳ queued · 🔄 in progress · 🟡 code done, user steps pending · 
 | W14 | Nuclear families 2/2: shared claims, shopping list and status | [wishlists-14-nuclear-2-shared-claims](plans/wishlists-14-nuclear-2-shared-claims.md) | review | 🔄 PR open | W13 |
 | W15 | Consolidate wishlist admin around family dashboards | [wishlists-15-admin-family-dashboard](plans/wishlists-15-admin-family-dashboard.md) | review | 🔄 PR open | W14 |
 | W16 | Inline add rows and return navigation | [wishlists-16-admin-add-rows](plans/wishlists-16-admin-add-rows.md) | review | 🔄 PR open | W15 |
-| W17 | Compact nuclear family editor and kid creation | [wishlists-17-admin-household-editor](plans/wishlists-17-admin-household-editor.md) | review | ⏳ | W16 |
+| W17 | Compact nuclear family editor and kid creation | [wishlists-17-admin-household-editor](plans/wishlists-17-admin-household-editor.md) | review | 🔄 PR open | W16 |
 | W18 | Restrict kid creation to admins | [wishlists-18-admin-only-kid-creation](plans/wishlists-18-admin-only-kid-creation.md) | review | ⏳ | W17 |
 
 Then engineerfamily's `wishlists-1-service` and `wishlists-2-route` deploy it to preprod (tracked in engineerfamily's ROADMAP).

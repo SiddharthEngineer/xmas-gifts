@@ -3,7 +3,6 @@ import { Link, useParams } from "react-router-dom";
 import { api, errorMessage, type AddMembersResult, type AdminFamily as Family, type AdminMember } from "../api";
 import { ErrorState, Loading } from "../components/States";
 import AddRow from "../components/AddRow";
-import FamilyKids from "./AdminKids";
 import FamilyNuclear from "./AdminNuclear";
 
 type Confirm =
@@ -274,7 +273,6 @@ function FamilyDashboard({ id }: { id: string }) {
         )}
       </section>
 
-      <FamilyKids family={family} version={version} onChanged={changed} />
       <FamilyNuclear family={family} version={version} onChanged={changed} />
 
       {confirm && (
