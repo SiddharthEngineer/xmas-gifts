@@ -1,6 +1,6 @@
 import sqlalchemy as sa
 
-from app.db import claims, families, items, memberships, profile_managers, users
+from app.db import claims, families, items, memberships, profile_managers, profiles, users
 
 API = "/wishlists/api"
 
@@ -21,7 +21,7 @@ def family_of(app, *emails, name="Smiths") -> int:
 
 
 def make_kid(client, headers, email="ann@example.com", name="Tim") -> int:
-    r = client.post(f"{API}/profiles", json={"name": name}, headers=headers(email))
+    r = client.post(f"{API}/profiles", json={"name": name}, headers=headers(email, admin=True))
     assert r.status_code == 201, r.text
     return r.json()["profile"]["id"]
 
@@ -45,7 +45,8 @@ def test_kid_create_rename_delete(app, client, headers):
         r = client.patch(f"{API}/profiles/{kid}", json=bad, headers=ann)
         assert r.status_code == 422, bad
         assert r.json()["error"] == "invalid"
-    assert client.post(f"{API}/profiles", json={"name": " "}, headers=ann).status_code == 422
+    assert client.post(f"{API}/profiles", json={"name": " "},
+                       headers=headers("ann@example.com", admin=True)).status_code == 422
 
     item = client.post(f"{API}/profiles/{kid}/items", json={"title": "Bike"}, headers=ann).json()["id"]
     with app.state.engine.begin() as conn:
@@ -59,6 +60,21 @@ def test_kid_create_rename_delete(app, client, headers):
     assert client.get(f"{API}/me", headers=ann).json()["kids"] == []
     with app.state.engine.connect() as conn:
         assert set(conn.execute(sa.select(items.c.status).where(items.c.profile_id == kid)).scalars()) == {"deleted"}
+
+
+def test_non_admin_cannot_create_a_kid(app, client, headers):
+    """Plan wishlists-18: kids are created only by the admin; a signed-in parent's direct call is refused."""
+    sign_in(client, headers, "ann@example.com", "Ann")
+    r = client.post(f"{API}/profiles", json={"name": "Tim"}, headers=headers("ann@example.com"))
+    assert r.status_code == 403
+    assert r.json()["error"] == "forbidden"
+    with app.state.engine.connect() as conn:
+        assert conn.execute(sa.select(sa.func.count()).select_from(profiles).where(profiles.c.kind == "kid")).scalar() == 0
+        assert conn.execute(sa.select(sa.func.count()).select_from(profile_managers)).scalar() == 0
+    assert client.get(f"{API}/me", headers=headers("ann@example.com")).json()["kids"] == []
+    # The admin still can, becoming the kid's first manager.
+    kid = make_kid(client, headers)
+    assert [k["id"] for k in client.get(f"{API}/me", headers=headers("ann@example.com")).json()["kids"]] == [kid]
 
 
 def test_person_profile_cannot_be_deleted_or_managed(client, headers):

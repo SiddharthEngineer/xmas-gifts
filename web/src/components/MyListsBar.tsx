@@ -17,9 +17,6 @@ export function MyListsBar({ me }: { me: Me }) {
             {kid.name}
           </Link>
         ))}
-        <Link className="chip chip-add" to="/me?addKid=1">
-          + Add a kid
-        </Link>
       </div>
     </nav>
   );

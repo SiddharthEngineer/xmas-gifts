@@ -77,7 +77,8 @@ describe("dashboard", () => {
     const bar = screen.getByRole("navigation", { name: "My wishlists" });
     expect(within(bar).getByRole("link", { name: "Me" }).getAttribute("href")).toBe("/wishlists/me");
     expect(within(bar).getByRole("link", { name: "Bo" }).getAttribute("href")).toBe("/wishlists/p/2/edit");
-    expect(within(bar).getByRole("link", { name: "+ Add a kid" }).getAttribute("href")).toBe("/wishlists/me?addKid=1");
+    expect(within(bar).queryByRole("link", { name: /add a kid/i })).toBeNull();
+    expect(screen.queryByText(/add a kid/i)).toBeNull();
     expect(rowNames()).toEqual(["Cat", "Dan", "Eve", "Fay"]);
     const cat = screen.getAllByRole("row")[1];
     expect(within(cat).getByText("Claimed")).toBeTruthy();

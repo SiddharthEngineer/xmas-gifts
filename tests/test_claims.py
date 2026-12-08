@@ -50,7 +50,7 @@ def add_item(client, headers, profile_id, email=ANN, **body) -> int:
 
 
 def make_kid(client, headers, email=ANN, name="Tim") -> int:
-    r = client.post(f"{API}/profiles", json={"name": name}, headers=headers(email))
+    r = client.post(f"{API}/profiles", json={"name": name}, headers=headers(email, admin=True))
     assert r.status_code == 201, r.text
     return r.json()["profile"]["id"]
 

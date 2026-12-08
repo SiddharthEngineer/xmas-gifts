@@ -1,5 +1,5 @@
 # Plan: Restrict kid creation to admins
-**Status:** ❌ Not started
+**Status:** ✅ 2026-12-07
 **Risk:** review (admin flows and validation)
 **Queue:** yes after wishlists-17-admin-household-editor
 **Depends on:** wishlists-17-admin-household-editor
@@ -17,7 +17,7 @@ Remove self-service kid creation from the wishlist UI and enforce the same rule 
 **Files:** app/profiles.py (modify), web/src/components/MyListsBar.tsx (modify), web/src/components/ListSwitcher.tsx (modify), web/src/components/AddKidDialog.tsx (delete), web/src/pages/Editor.tsx (modify), web/src/pages/Dashboard.test.tsx (modify), tests/test_profiles.py (modify), tests/test_items.py (modify), tests/test_claims.py (modify), agents/design.md (modify), agents/ROADMAP.md (modify)
 **What:** Require admin for POST /profiles, keeping its response for authorized legacy callers. Remove the + Add a kid dashboard control and list switcher option, the dead dialog, and handling of ?addKid=1. Existing active kids and list switching remain available to their managers. Update fixtures that create kids through the legacy endpoint to use an admin request or the admin endpoint while keeping the intended real manager identity and permission assertions. Update the spec and statuses. Check existing direct server callers before changing the guard.
 **Validate:** `scripts/validate.sh` passes. Assert a signed-in non-admin receives 403 on direct creation without creating a profile, authorized admin creation works, and existing manager editing/claim privacy tests pass. Verify the dashboard no longer offers kid creation.
-**Status:** ❌
+**Status:** ✅ 2026-12-07 (this commit)
 
 ## Validation
 - Run `scripts/validate.sh`, green CI and independent review. After merge and runner tagging, include the resulting wishlist version in the Engineer Family preprod QC batch. Confirm the exact deployed commits from the runner handoff before browser verification.

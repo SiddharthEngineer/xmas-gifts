@@ -1,7 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
 import { api, ApiError, errorMessage, type OwnerItem, type Profile, type ProfileView } from "../api";
-import { AddKidDialog } from "../components/AddKidDialog";
 import { GiftCard } from "../components/GiftCard";
 import { ItemSheet } from "../components/ItemSheet";
 import { KidSettings } from "../components/KidSettings";
@@ -67,7 +66,6 @@ function NoteEditor({ profile, onSaved }: { profile: Profile; onSaved: (p: Profi
 export default function Editor() {
   const { me } = useMe();
   const params = useParams();
-  const [search, setSearch] = useSearchParams();
   const profileId = params.id !== undefined ? Number(params.id) : me?.profile?.id;
   const [data, setData] = useState<ProfileView<OwnerItem> | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -102,13 +100,6 @@ export default function Editor() {
   }, [load]);
 
   if (me === null) return null;
-  // `?addKid=1` (the "+ Add a kid" chip and switcher entry) opens the dialog over whichever list is showing.
-  const closeAddKid = () => {
-    const next = new URLSearchParams(search);
-    next.delete("addKid");
-    setSearch(next, { replace: true });
-  };
-  const addKid = search.get("addKid") === "1" && <AddKidDialog onClose={closeAddKid} />;
   if (profileId === undefined || Number.isNaN(profileId) || notFound) {
     return (
       <Card>
@@ -117,16 +108,12 @@ export default function Editor() {
         <Link className="button" to="/">
           Back to the dashboard
         </Link>
-        {addKid}
       </Card>
     );
   }
   if (data === null) {
     return (
-      <>
-        {error ? <ErrorState message={error} onRetry={load} /> : <Loading />}
-        {addKid}
-      </>
+      error ? <ErrorState message={error} onRetry={load} /> : <Loading />
     );
   }
 
@@ -221,7 +208,6 @@ export default function Editor() {
       )}
 
       <SeasonReview key={profile.id} profileId={profile.id} onDone={() => void load()} />
-      {addKid}
       <Toast message={toast} />
     </main>
   );
