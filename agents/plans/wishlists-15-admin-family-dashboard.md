@@ -1,5 +1,5 @@
 # Plan: Consolidate wishlist admin around family dashboards
-**Status:** ❌ Not started
+**Status:** ✅ 2026-12-07 (all tasks done; preprod walk-through in Human test steps)
 **Risk:** review (admin workflows, household associations, and existing data)
 **Queue:** yes
 
