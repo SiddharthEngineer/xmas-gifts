@@ -64,7 +64,8 @@ describe("gate", () => {
   });
 
   it("lets an admin with no family reach /admin but not the dashboard", async () => {
-    serve((_m, path) => (path === "/me" ? [200, { ...NO_FAMILY, admin: true }] : [200, { families: [] }]));
+    serve((_m, path) => (path === "/me" ? [200, { ...NO_FAMILY, admin: true }]
+      : path === "/admin/overview" ? [200, { season: 2026, profiles: [] }] : [200, { families: [] }]));
     visit("/admin");
     expect(await screen.findByRole("heading", { name: "Families" })).toBeTruthy();
     cleanup();
