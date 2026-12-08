@@ -1,5 +1,5 @@
 # Plan: Compact nuclear family editor and kid creation
-**Status:** 🚧 In progress
+**Status:** ✅ 2026-12-07 (all tasks done; preprod walk-through in Human test steps)
 **Risk:** review (admin flows and validation)
 **Queue:** yes after wishlists-16-admin-add-rows
 **Depends on:** wishlists-16-admin-add-rows
