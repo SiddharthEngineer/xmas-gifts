@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api, errorMessage, type AdminFamily, type AdminFamilySummary } from "../api";
-import { ErrorState, Loading } from "../components/States";
 import BackToDashboard from "../components/BackToDashboard";
+import AdminOverview from "./AdminOverview";
 
-/** §11 item 4: /admin, the families list and New family. */
+/** §11 item 4: /admin, the families list, New family and the season overview. */
 export default function AdminFamilies() {
   const navigate = useNavigate();
   const [families, setFamilies] = useState<AdminFamilySummary[] | null>(null);
@@ -40,23 +40,27 @@ export default function AdminFamilies() {
     }
   }
 
-  if (families === null) return error ? <ErrorState message={error} onRetry={reload} /> : <Loading />;
-
   return (
     <main className="page admin">
       <BackToDashboard />
       <header className="section-head">
         <h1>Families</h1>
-        <nav className="chips">
-          <Link className="chip" to="/admin/overview">
-            Overview
-          </Link>
-        </nav>
       </header>
 
       <section className="card stack" aria-labelledby="families-title">
         <h2 id="families-title">All families</h2>
-        {families.length === 0 ? (
+        {families === null ? (
+          error ? (
+            <p className="error" role="alert">
+              {error}{" "}
+              <button type="button" className="link-button" onClick={() => void reload()}>
+                Retry
+              </button>
+            </p>
+          ) : (
+            <p className="muted">Loading families…</p>
+          )
+        ) : families.length === 0 ? (
           <p className="muted">No families yet.</p>
         ) : (
           <table className="admin-table">
@@ -104,6 +108,8 @@ export default function AdminFamilies() {
           </p>
         )}
       </form>
+
+      <AdminOverview />
     </main>
   );
 }

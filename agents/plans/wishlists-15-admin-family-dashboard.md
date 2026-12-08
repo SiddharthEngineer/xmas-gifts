@@ -33,7 +33,7 @@ At `/wishlists/admin`, list families and show the season overview table. Open a 
 **Files:** web/src/App.tsx (modify), web/src/pages/AdminFamilies.tsx (modify), web/src/pages/AdminOverview.tsx (modify), web/src/App.test.tsx (modify), agents/design.md (modify), agents/ROADMAP.md (modify)
 **What:** Place the existing season overview below the family list on `/wishlists/admin`, retaining its table columns, sorting and independent loading/error behavior. Remove the Kids, Nuclear families and Overview buttons. Redirect the three old admin UI URLs to the admin landing page under the existing admin gate. Keep API paths intact. Update the design and roadmap as part of implementation. Cover the landing page and redirects in the existing app tests. Exercise the dashboard with two families, a pending adult and an existing household, and verify the right roster options, write payloads and inline refresh.
 **Validate:** `scripts/validate.sh` passes, including API tests, web build and web tests.
-**Status:** ❌
+**Status:** ✅ 2026-12-07 (this commit)
 
 ## Validation
 - Run `scripts/validate.sh` and require green CI and fresh-context review on the implementation PR.

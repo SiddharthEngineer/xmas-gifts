@@ -4,7 +4,6 @@ import { Card, ErrorState, Loading, NoAccess, NoFamily, SignedOut } from "./comp
 import { MeProvider, useMe } from "./me";
 import AdminFamilies from "./pages/AdminFamilies";
 import AdminFamily from "./pages/AdminFamily";
-import AdminOverview from "./pages/AdminOverview";
 import Dashboard from "./pages/Dashboard";
 import Editor from "./pages/Editor";
 import Join from "./pages/Join";
@@ -63,9 +62,10 @@ export default function App() {
             <Route path="/me" element={<Editor />} />
             <Route path="/admin" element={<AdminOnly><AdminFamilies /></AdminOnly>} />
             <Route path="/admin/families/:id" element={<AdminOnly><AdminFamily /></AdminOnly>} />
-            <Route path="/admin/overview" element={<AdminOnly><AdminOverview /></AdminOnly>} />
-            <Route path="/admin/kids" element={<AdminOnly><Navigate to="/admin" replace /></AdminOnly>} />
-            <Route path="/admin/nuclear" element={<AdminOnly><Navigate to="/admin" replace /></AdminOnly>} />
+            {/* The old admin pages now live on /admin and the family dashboards (plan wishlists-15). */}
+            {["/admin/overview", "/admin/kids", "/admin/nuclear"].map((path) => (
+              <Route key={path} path={path} element={<AdminOnly><Navigate to="/admin" replace /></AdminOnly>} />
+            ))}
             <Route path="/join/:token" element={<Join />} />
             <Route path="*" element={<NotFound />} />
           </Routes>
